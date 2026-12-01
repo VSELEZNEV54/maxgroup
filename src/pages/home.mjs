@@ -442,6 +442,7 @@ export function homePages(ctx) {
         'Авто из Японии, Кореи и Китая под заказ с доставкой по России. Подбор на аукционах, проверка, таможенное оформление во Владивостоке. Рассчитайте цену под ключ.',
       h1: 'Авто из Японии, Кореи и Китая под заказ',
       headerOver: true,
+      brandPreview: ctx.build.homeBrandPreview,
       scripts: ['quiz', 'home-catalog', 'calc-core', 'calc'],
       priority: 1,
       changefreq: 'daily',

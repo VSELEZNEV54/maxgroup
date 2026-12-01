@@ -14,6 +14,12 @@ export function logoSvg(label = 'Макс Групп') {
   return cache.replace('__LABEL__', esc(label));
 }
 
-export function logo(site, cls = '') {
-  return `<a class="${cx('logo', cls)}" href="${u('/')}" aria-label="${esc(site.name)}, на главную">${logoSvg(site.name)}</a>`;
+let previewSvg;
+
+export function logo(site, cls = '', bothStyles = false) {
+  const original = logoSvg(site.name);
+  const artwork = bothStyles
+    ? `<span class="logo__original">${original}</span><span class="logo__brand">${previewSvg ??= readText('assets/img/brand/preview-logo.svg')}</span>`
+    : original;
+  return `<a class="${cx('logo', cls)}" href="${u('/')}" aria-label="${esc(site.name)}, на главную">${artwork}</a>`;
 }

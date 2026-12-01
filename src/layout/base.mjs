@@ -10,6 +10,7 @@ export function base(ctx, page, body) {
   const { site, build } = ctx;
   const v = build.version;
   const scripts = ['main', ...(page.scripts || []), 'catalog-select', 'chat'];
+  const fonts = page.brandPreview ? ['bounded-medium.woff2'] : ['inter-tight-cyrillic.woff2', 'inter-tight-latin.woff2'];
   return html`<!doctype html>
 <html lang="ru" class="no-js">
   <head>
@@ -17,14 +18,13 @@ export function base(ctx, page, body) {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <script>document.documentElement.className='js';setTimeout(function(){var d=document.documentElement;if(d.className.indexOf('is-ready')<0)d.className+=' reveal-off'},4000);</script>
     ${headTags(site, page)}
-    <meta name="theme-color" content="#0a0c0f">
+    <meta name="theme-color" content="${page.brandPreview ? '#0c2442' : '#0a0c0f'}">
     <meta name="format-detection" content="telephone=no">
     <link rel="icon" href="${a('img/brand/favicon.ico')}" sizes="any">
     <link rel="icon" href="${a('img/brand/icon-192.png')}" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="${a('img/brand/apple-touch-icon.png')}">
     <link rel="manifest" href="${u('/site.webmanifest')}">
-    ${build.local ? '' : `<link rel="preload" href="${a('fonts/inter-tight-cyrillic.woff2')}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="${a('fonts/inter-tight-latin.woff2')}" as="font" type="font/woff2" crossorigin>`}
+    ${build.local ? '' : fonts.map((font) => `<link rel="preload" href="${a('fonts/' + font)}" as="font" type="font/woff2" crossorigin>`)}
     ${(page.preload || []).map((p) => {
       // у изображений с уменьшенными версиями (-480, -800) браузер должен предзагрузить ту же, что выберет <img srcset>
       const m = p.as === 'image' && String(p.href).match(/^(.*)\.(webp|jpg|png)$/);
@@ -36,7 +36,7 @@ export function base(ctx, page, body) {
     <link rel="stylesheet" href="${a('css/main.css')}?v=${v}">
     ${(page.styles || []).map((s) => `<link rel="stylesheet" href="${a(`css/${s}.css`)}?v=${v}">`)}
   </head>
-  <body class="${cx(page.bodyClass, page.headerOver && 'has-hero')}">
+  <body class="${cx(page.bodyClass, page.headerOver && 'has-hero', page.brandPreview && 'home-brand-preview')}">
     <a class="skip-link" href="#main">Перейти к содержанию</a>
     ${header(ctx, page)}
     ${drawer(ctx, page)}

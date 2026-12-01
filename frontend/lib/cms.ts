@@ -1,13 +1,16 @@
 import { get as httpGet, type IncomingMessage } from 'node:http';
 import { get as httpsGet } from 'node:https';
-import type { GetServerSideProps } from 'next';
+import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import type { Attributes, PageContent, PageProps } from './content';
 
 export type ContentRequest = IncomingMessage & { maxgroupShell?: { html: Attributes; body: Attributes } };
 const contentType = 'application/vnd.maxgroup.page.v1+json';
 const redirectStatuses = [301, 302, 303, 307, 308] as const;
 
-export const loadPage: GetServerSideProps<PageProps> = async ({ req, res, resolvedUrl }) => {
+export async function loadPage(
+  { req, res, resolvedUrl }: GetServerSidePropsContext,
+  sourcePath?: string,
+): Promise<GetServerSidePropsResult<PageProps>> {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-MaxGroup-Renderer', 'next');
   function error(status: number) {
@@ -21,7 +24,7 @@ export const loadPage: GetServerSideProps<PageProps> = async ({ req, res, resolv
   }
   // Nginx supplies the original path, including trailing slash and all filter/UTM parameters.
   const original = req.headers['x-original-uri'];
-  const path = typeof original === 'string' && !original.startsWith('/_next/') ? original : resolvedUrl;
+  const path = sourcePath ?? (typeof original === 'string' && !original.startsWith('/_next/') ? original : resolvedUrl);
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return error(400);
   const base = new URL(process.env.CMS_ORIGIN ?? 'http://web:8000');
   const url = new URL(path, base);
@@ -66,4 +69,4 @@ export const loadPage: GetServerSideProps<PageProps> = async ({ req, res, resolv
     console.error('CMS request failed', cause instanceof Error ? cause.name : 'Error');
     return error(503);
   }
-};
+}

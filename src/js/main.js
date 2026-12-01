@@ -197,7 +197,7 @@
   }
 
   window.addEventListener('resize', function () {
-    if (window.innerWidth > 1100) toggleDrawer(false);
+    if (drawer?.classList.contains('is-open') && !$('[data-burger]', header)?.getClientRects().length) toggleDrawer(false);
   });
 
   /* футер: на телефоне колонки ссылок раскрываются по нажатию (кнопки видны только на ≤720px) */

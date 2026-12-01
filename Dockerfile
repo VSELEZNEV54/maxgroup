@@ -6,6 +6,7 @@ COPY data/ data/
 COPY content/ content/
 COPY assets/ assets/
 COPY квизы/ квизы/
+ARG MAXGROUP_HOME_BRAND_PREVIEW=0
 RUN --mount=type=bind,source=.,target=/context \
     ln -s /context/offer-photos.nosync offer-photos.nosync && ln -s /context/design-system design-system \
     && node build.mjs --django --strict && node квизы/build.mjs \

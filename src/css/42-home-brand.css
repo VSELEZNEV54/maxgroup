@@ -1,0 +1,128 @@
+/* Локальная примерка палитры и типографики на главной. */
+@font-face {
+  font-family: Bounded;
+  src: url('../fonts/bounded-light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Bounded;
+  src: url('../fonts/bounded-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+.logo__brand { display: none; }
+.home-brand-preview .logo__original { display: none; }
+.home-brand-preview .logo__brand { display: block; }
+
+.home-brand-preview {
+  --ink: #0c2442;
+  --ink-2: #132e50;
+  --ink-3: #1a375e;
+  --text: #353535;
+  --text-2: #4a5461;
+  --text-3: #5a646f;
+  --mute: #5c6e86;
+  --paper: #efefef;
+  --paper-2: #e6eaf0;
+  --line: #dbe1e8;
+  --line-2: #c4cedb;
+  --accent: #1f467f;
+  --accent-hover: #2f5790;
+  --accent-press: #16385f;
+  --accent-soft: #eaf0f7;
+  --accent-on-dark: #b3ccef;
+  --font: 'Bounded', 'Inter Tight', Arial, sans-serif;
+  --font-mono: var(--font);
+  --w-regular: 300;
+  --w-medium: 500;
+  --w-semi: 500;
+  --fs-hero: clamp(1.875rem, .86rem + 4.1vw, 4.5rem);
+  --fs-h2: clamp(1.5rem, 1rem + 2.25vw, 3.125rem);
+  --fs-h3: clamp(1.125rem, .93rem + .8vw, 1.625rem);
+  --fs-h4: clamp(1rem, .94rem + .35vw, 1.25rem);
+  --fs-lead: clamp(1rem, .94rem + .36vw, 1.1875rem);
+  font-feature-settings: normal;
+  font-synthesis: style;
+}
+
+.home-brand-preview :is(h1, h2, h3, .h1, .h2, .h3) {
+  line-height: 1.13;
+  letter-spacing: -.028em;
+}
+
+.home-brand-preview .hero__title {
+  max-width: 16em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+.home-brand-preview .hero::before {
+  background:
+    linear-gradient(180deg, rgb(12 36 66 / 88%), rgb(12 36 66 / 24%) 36%, rgb(12 36 66 / 40%) 52%, var(--ink) 100%),
+    linear-gradient(90deg, rgb(12 36 66 / 42%), transparent 73%);
+}
+
+.home-brand-preview .mcalc__result {
+  background: linear-gradient(155deg, var(--ink), var(--accent));
+}
+
+.home-brand-preview :is(.nav__link, .header__cta, .header__phone a) {
+  font-size: .8125rem;
+}
+
+@media (min-width: 1101px) and (max-width: 1259px) {
+  .home-brand-preview .nav,
+  .home-brand-preview .header__cta { display: none; }
+  .home-brand-preview .burger { display: inline-grid; }
+}
+
+@media (min-width: 1260px) {
+  .home-brand-preview :is(.header__inner, .header__side) { gap: var(--sp-2); }
+  .home-brand-preview .header .nav__link:not(.btn) { padding-inline: 5px; }
+}
+
+@media (min-width: 1260px) and (max-width: 1599px) {
+  .home-brand-preview .header__icons { display: none; }
+  .home-brand-preview .header__social-menu { display: block; }
+}
+
+@media (min-width: 1260px) and (max-width: 1799px) {
+  .home-brand-preview .header__phone > span { display: none; }
+  .home-brand-preview .header__cta-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 901px) {
+  .home-brand-preview #uslugi .svc__title { max-width: min(100%, max(60%, 9em)); }
+}
+
+@media (max-width: 560px) {
+  .home-brand-preview .hero::before {
+    background: linear-gradient(180deg, rgb(12 36 66 / 83%), rgb(12 36 66 / 46%) 28%, rgb(12 36 66 / 83%) 62%, var(--ink) 100%);
+  }
+
+  .home-brand-preview .hero__inner {
+    padding-bottom: calc(var(--chat-size) + var(--chat-edge) + var(--sp-3));
+  }
+
+  .home-brand-preview .hero__meta .label {
+    font-size: .8125rem;
+    text-wrap: balance;
+  }
+
+  .home-brand-preview :is(.mcalc__actions, .hero__actions) .btn {
+    padding-inline: var(--sp-3);
+    font-size: .8125rem;
+  }
+}

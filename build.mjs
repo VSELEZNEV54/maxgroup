@@ -89,7 +89,8 @@ function latestMtime(dir) {
 }
 const contentMs = Math.max(...['data', 'content', 'src'].map((d) => latestMtime(join(ROOT, d))));
 const contentDate = contentMs ? dayVl(new Date(contentMs)) : today;
-const ctx = loadContext({ version, date: today, contentDate, year: Number(today.slice(0, 4)), local, base: basePath, noindex });
+const homeBrandPreview = process.env.MAXGROUP_HOME_BRAND_PREVIEW === '1';
+const ctx = loadContext({ version, date: today, contentDate, year: Number(today.slice(0, 4)), local, base: basePath, noindex, homeBrandPreview });
 const { pages, problems } = await collectPages(ctx);
 
 // --- запись ---------------------------------------------------------------------------------

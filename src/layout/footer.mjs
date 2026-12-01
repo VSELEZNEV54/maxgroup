@@ -15,7 +15,7 @@ export function socialButtons(site, keys = ['telegram', 'whatsapp', 'max', 'inst
     .join('');
 }
 
-export function footer(ctx) {
+export function footer(ctx, page) {
   const { site, nav, build } = ctx;
   const c = site.contacts;
   const legal = site.legal;
@@ -38,7 +38,7 @@ export function footer(ctx) {
       <div class="container">
         <div class="footer__top">
           <div class="footer__brand">
-            ${logo(site)}
+            ${logo(site, '', page?.type === 'home')}
             <p>${esc(site.footerText)}</p>
             <div class="footer__socials">${socialButtons(site)}</div>
           </div>

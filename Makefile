@@ -3,8 +3,8 @@ init:
 	@python3 deploy/init_env.py
 build:
 	docker build -t maxgroup-next:local frontend
-	docker build --target app -t maxgroup-app:local .
-	docker build --target proxy -t maxgroup-nginx:local .
+	docker build --build-arg MAXGROUP_HOME_BRAND_PREVIEW --target app -t maxgroup-app:local .
+	docker build --build-arg MAXGROUP_HOME_BRAND_PREVIEW --target proxy -t maxgroup-nginx:local .
 up: init
 	@python3 deploy/compose_lock.py write $(MAKE) up-local
 up-local: build

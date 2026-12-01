@@ -103,7 +103,7 @@ export function header(ctx, page) {
   return html`
     <header class="${cx('header', page.headerOver && 'header--over')}" data-header>
       <div class="container header__inner">
-        ${logo(site)}
+        ${logo(site, '', page.type === 'home')}
         <nav class="nav" aria-label="Основная навигация">
           <div class="nav__item" data-mega>
             <a class="nav__link btn btn--primary btn--sm" href="${u(nav.catalogUrl)}" aria-haspopup="true" aria-expanded="false" aria-controls="mega-catalog"${catalogCurrent}>${icon('grid')} Каталог</a>
