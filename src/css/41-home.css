@@ -56,7 +56,7 @@
 .page-home:not(.home-brand-preview) .car:is(:hover, :focus-within) .car__go,
 .page-home:not(.home-brand-preview) .catalog-top-link:is(:hover, :focus-visible, [aria-current='page']),
 :where(.page-home:not(.home-brand-preview)) :is(.label, .status--auction)::before {
-  background-image: var(--home-panel-gradient);
+  background: var(--home-panel-gradient) border-box no-repeat;
 }
 
 .page-home:not(.home-brand-preview) :is(.btn--primary, .chat-launch):hover {
