@@ -12,11 +12,11 @@ make up
 
 Открывайте [сайт](http://localhost:8000/), [каталог](http://localhost:8000/catalog/) и [Wagtail](http://localhost:8000/admin/). При первом запуске команда создаёт файл `.env` с правами владельца, применяет миграции, собирает ресурсы, загружает страницы и лоты и создаёт локального администратора. Логин по умолчанию `manager`, пароль указан в локальном `LOCAL_ADMIN_PASSWORD`. В репозиторий входит только образец переменных. Для сброса локального пароля выполните `docker compose exec web python manage.py changepassword manager`. [Переменные окружения](../.env.example)
 
-Для локального просмотра главной в новой палитре и с Bounded запустите `MAXGROUP_HOME_BRAND_PREVIEW=1 make up`. Главная в основном оформлении собирается командой `make up`.
+Локальную главную с градиентами открывает обычная сборка `make up`. Команда `MAXGROUP_HOME_BRAND_PREVIEW=1 make up` включает альтернативное оформление по брендбуку.
 
 На странице [сравнения главной](http://localhost:8000/sravnenie-stiley/) переключатель меняет оформление одной и той же главной из Wagtail. Варианты доступны при обычной сборке и при включённом `MAXGROUP_HOME_BRAND_PREVIEW`. Параметр `?style=old` открывает вариант «Новый сайт», а `?style=new` открывает «Сайт по брендбуку».
 
-GitHub Actions добавляет [сравнение на GitHub Pages](https://vseleznev54.github.io/maxgroup/sravnenie-stiley/) к демо-сборке. Next.js собирает переключатель с базовым путём репозитория, а `node tools/pack-style-comparison.mjs` добавляет страницу и её предпросмотр из статического выпуска.
+GitHub Actions собирает [отдельное демо главной](https://vseleznev54.github.io/maxgroup/demo-glavnaya/) с градиентами через `node build.mjs --home-demo`. [Корень GitHub Pages](https://vseleznev54.github.io/maxgroup/) показывает стандартное оформление.
 
 | Задача | Действие |
 |---|---|

@@ -8,6 +8,7 @@
 //   --base=/maxgroup          → сайт лежит в подпапке: все внутренние ссылки и файлы получают этот префикс
 //   --site=https://…          → адрес для canonical, Open Graph, sitemap.xml и разметки вместо боевого домена
 //   --noindex                 → закрыть копию от поисковиков (meta robots и robots.txt), чтобы демо не попало в выдачу
+//   --home-demo               → добавить отдельный предпросмотр главной для GitHub Pages
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync, statSync, lstatSync, renameSync, symlinkSync, copyFileSync, utimesSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -90,7 +91,7 @@ function latestMtime(dir) {
 const contentMs = Math.max(...['data', 'content', 'src'].map((d) => latestMtime(join(ROOT, d))));
 const contentDate = contentMs ? dayVl(new Date(contentMs)) : today;
 const homeBrandPreview = process.env.MAXGROUP_HOME_BRAND_PREVIEW === '1';
-const ctx = loadContext({ version, date: today, contentDate, year: Number(today.slice(0, 4)), local, base: basePath, noindex, homeBrandPreview });
+const ctx = loadContext({ version, date: today, contentDate, year: Number(today.slice(0, 4)), local, base: basePath, noindex, homeBrandPreview, homeDemo: args.has('--home-demo') });
 const { pages, problems } = await collectPages(ctx);
 
 // --- запись ---------------------------------------------------------------------------------

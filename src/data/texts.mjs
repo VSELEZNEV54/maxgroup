@@ -9,7 +9,7 @@
 //    Китай — 3-4 недели до Уссурийска и около недели на оформление; оформление после прихода — 7-14 дней.
 import { R } from '../routes.mjs';
 
-export const whyFacts = (site) => [
+export const whyFacts = (site, gradientTiles) => [
   {
     value: '5,0',
     name: `оценка в каждом из ${site.rating.count} отзывов`,
@@ -35,6 +35,7 @@ export const whyFacts = (site) => [
     name: 'платежи за рубеж',
     text: 'Платежный агент проводит оплату официально, с полным комплектом документов и без валютных рисков для вас.',
     link: { text: 'Как это работает', url: R.afterPayment },
+    variant: gradientTiles ? 'accent' : undefined,
   },
   {
     value: '2-3',
@@ -42,7 +43,7 @@ export const whyFacts = (site) => [
     name: 'из Японии, по отзывам клиентов',
     text: 'В отзывах: через две недели после покупки на аукционе автомобиль был в порту Владивостока, а через три недели у клиента. Рыночный ориентир: 4-6 недель.',
     link: { text: 'Привезенные авто', url: R.cases },
-    variant: 'dark',
+    variant: gradientTiles ? 'accent' : 'dark',
   },
   {
     value: 'Под ключ',

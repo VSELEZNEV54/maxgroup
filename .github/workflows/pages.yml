@@ -46,12 +46,7 @@ jobs:
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           repo="${GITHUB_REPOSITORY#*/}"
-          node build.mjs --base="/$repo" --site="https://$owner.github.io/$repo" --noindex --strict
-      - name: Собрать страницу сравнения оформления
-        run: |
-          npm --prefix frontend ci --no-audit --no-fund
-          MAXGROUP_PAGES_BASE="/${GITHUB_REPOSITORY#*/}" npm --prefix frontend run build
-          node tools/pack-style-comparison.mjs
+          node build.mjs --base="/$repo" --site="https://$owner.github.io/$repo" --noindex --home-demo --strict
       # квизы подбора под рекламу: отдельные страницы на относительных путях, лежат в /kvizy/
       - name: Собрать квизы
         run: |

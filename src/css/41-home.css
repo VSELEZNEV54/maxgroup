@@ -4,6 +4,69 @@
    (.credit--home, .m-rail, #katalog, #komanda, .hero, .cities__head--dup).
    ========================================================================== */
 
+/* Общая подложка квиза и итога расчета на главной. */
+.page-home {
+  --home-gradient-start: #0c2442;
+  --home-gradient-end: #23409e;
+  --home-panel-gradient: linear-gradient(152deg, var(--home-gradient-start), var(--home-gradient-end));
+}
+
+.page-home .mcalc__result {
+  background: var(--home-panel-gradient);
+}
+
+.js .page-home .quiz-stage::before {
+  content: '';
+  grid-column: questions-start / questions-end;
+  grid-row: questions-start / expert-end;
+  border-radius: var(--r-md) 0 0 var(--r-md);
+  background: var(--home-panel-gradient);
+  pointer-events: none;
+}
+
+.page-home :is(.quiz-cover, .quiz__expert) { background: transparent; }
+.page-home .is-started .quiz-stage::before { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-home .quiz-motion .quiz-stage::before {
+    transition: opacity var(--dur-base) var(--ease-inout);
+  }
+}
+
+@media (max-width: 1000px) {
+  .js .page-home .quiz-stage::before {
+    border-radius: 0 0 var(--r-md) var(--r-md);
+  }
+
+  .page-home .quiz-cover__photo { align-self: stretch; }
+}
+
+/* Примерка градиента на синих заливках основного варианта главной. */
+.page-home:not(.home-brand-preview) {
+  --accent: var(--home-gradient-end);
+  --accent-hover: color-mix(in srgb, var(--accent), white 12%);
+  --accent-press: color-mix(in srgb, var(--accent), black 16%);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-on-dark: color-mix(in srgb, var(--accent), white 64%);
+  --check-fill: var(--home-panel-gradient);
+}
+
+.page-home:not(.home-brand-preview) :is(.btn--primary, .chat-launch, .badge--accent, .fact--accent, .quiz__progress i),
+.page-home:not(.home-brand-preview) :is(.btn--dark, .btn--light:not(.quiz-cover *), .dock__cta, .cookie .btn):hover,
+.page-home:not(.home-brand-preview) .car:is(:hover, :focus-within) .car__go,
+.page-home:not(.home-brand-preview) .catalog-top-link:is(:hover, :focus-visible, [aria-current='page']),
+:where(.page-home:not(.home-brand-preview)) :is(.label, .status--auction)::before {
+  background-image: var(--home-panel-gradient);
+}
+
+.page-home:not(.home-brand-preview) :is(.btn--primary, .chat-launch):hover {
+  background-image: linear-gradient(rgb(0 0 0 / 8%) 0 100%), var(--home-panel-gradient);
+}
+
+.page-home:not(.home-brand-preview) .mcalc__result.on-dark {
+  --c-customs: linear-gradient(152deg, color-mix(in srgb, var(--home-gradient-start), white 64%), var(--accent-on-dark));
+}
+
 /* --- Баннер автокредита ----------------------------------------------------------------- */
 
 .credit--home .credit__bg picture {

@@ -91,8 +91,8 @@ function countriesSection(ctx) {
     </section>`;
 }
 
-function whySection(ctx) {
-  const facts = whyFacts(ctx.site);
+function whySection(ctx, gradientTiles) {
+  const facts = whyFacts(ctx.site, gradientTiles);
   return html`
     <section class="section section--flush-top" id="pochemu-my">
       <div class="container">
@@ -433,45 +433,51 @@ function seoSection(ctx) {
 
 export function homePages(ctx) {
   const { site } = ctx;
+  const home = {
+    url: R.home,
+    type: 'home',
+    title: 'Авто из Японии, Кореи и Китая под заказ во Владивостоке | Макс Групп',
+    description:
+      'Авто из Японии, Кореи и Китая под заказ с доставкой по России. Подбор на аукционах, проверка, таможенное оформление во Владивостоке. Рассчитайте цену под ключ.',
+    h1: 'Авто из Японии, Кореи и Китая под заказ',
+    bodyClass: 'page-home',
+    headerOver: true,
+    brandPreview: ctx.build.homeBrandPreview,
+    scripts: ['quiz', 'home-catalog', 'calc-core', 'calc'],
+    priority: 1,
+    changefreq: 'daily',
+    preload: [{ href: 'img/hero/poster.webp', as: 'image', type: 'image/webp' }],
+    jsonld: [
+      faqLd(homeFaq),
+      itemListLd(site, 'Автомобили под заказ', ctx.cars.slice(0, 12).map((c) => ({ url: c.url, name: c.titleYear }))),
+    ].filter(Boolean),
+    render: (_ctx, page = home) =>
+      [
+        hero(),
+        brandsStrip(ctx),
+        quizSection(ctx, { subject: 'Квиз подбора (главная)', askDeliveryCity: false }),
+        aboutSection(ctx),
+        countriesSection(ctx),
+        whySection(ctx, page.bodyClass === 'page-home'),
+        catalogSection(ctx),
+        miniCalcSection(ctx, { cls: 'section--white section--flush-top' }),
+        stepsSection(ctx),
+        casesSection(ctx),
+        servicesSection(ctx),
+        reviewsSection(ctx),
+        deliverySection(ctx),
+        videoSection(ctx),
+        blogSection(ctx),
+        faqSection(ctx),
+        seoSection(ctx),
+        ctaBand(ctx, { subject: 'Заявка с главной страницы', bg: 'assets/img/hero/bridge-drive.webp' }),
+      ].join('\n'),
+  };
+
+  if (!ctx.build.homeDemo) return [home];
+
   return [
-    {
-      url: R.home,
-      type: 'home',
-      title: 'Авто из Японии, Кореи и Китая под заказ во Владивостоке | Макс Групп',
-      description:
-        'Авто из Японии, Кореи и Китая под заказ с доставкой по России. Подбор на аукционах, проверка, таможенное оформление во Владивостоке. Рассчитайте цену под ключ.',
-      h1: 'Авто из Японии, Кореи и Китая под заказ',
-      headerOver: true,
-      brandPreview: ctx.build.homeBrandPreview,
-      scripts: ['quiz', 'home-catalog', 'calc-core', 'calc'],
-      priority: 1,
-      changefreq: 'daily',
-      preload: [{ href: 'img/hero/poster.webp', as: 'image', type: 'image/webp' }],
-      jsonld: [
-        faqLd(homeFaq),
-        itemListLd(site, 'Автомобили под заказ', ctx.cars.slice(0, 12).map((c) => ({ url: c.url, name: c.titleYear }))),
-      ].filter(Boolean),
-      render: () =>
-        [
-          hero(),
-          brandsStrip(ctx),
-          quizSection(ctx, { subject: 'Квиз подбора (главная)', askDeliveryCity: false }),
-          aboutSection(ctx),
-          countriesSection(ctx),
-          whySection(ctx),
-          catalogSection(ctx),
-          miniCalcSection(ctx, { cls: 'section--white section--flush-top' }),
-          stepsSection(ctx),
-          casesSection(ctx),
-          servicesSection(ctx),
-          reviewsSection(ctx),
-          deliverySection(ctx),
-          videoSection(ctx),
-          blogSection(ctx),
-          faqSection(ctx),
-          seoSection(ctx),
-          ctaBand(ctx, { subject: 'Заявка с главной страницы', bg: 'assets/img/hero/bridge-drive.webp' }),
-        ].join('\n'),
-    },
+    { ...home, bodyClass: undefined, brandPreview: false },
+    { ...home, url: '/demo-glavnaya/', noindex: true, brandPreview: false },
   ];
 }
