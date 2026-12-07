@@ -7,9 +7,11 @@
   const count = (n) => n + ' ' + carWords[carCount.select(n)];
   const digits = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
   const sorts = {
-    popular: ['popular', -1], 'price-asc': ['price', 1], 'price-desc': ['price', -1],
-    'grade-desc': ['grade', -1], 'grade-asc': ['grade', 1], 'year-desc': ['year', -1], 'mileage-asc': ['mileage', 1],
+    popular: ['popular', -1], recent: ['recent', -1], 'price-asc': ['finalPrice', 1], 'price-desc': ['finalPrice', -1],
+    'year-desc': ['year', -1], 'year-asc': ['year', 1], 'mileage-asc': ['mileage', 1], 'mileage-desc': ['mileage', -1],
+    'hp-desc': ['hp', -1], 'grade-desc': ['grade', -1], 'grade-asc': ['grade', 1],
   };
+  const hybridTypes = ['hybrid', 'phev', 'erev', 'mhev'];
   const dependentFilters = { country: ['brand', 'model', 'generation'], brand: ['model', 'generation'], model: ['generation'] };
 
   function customOption(field, value) {
@@ -44,7 +46,11 @@
     const phone = matchMedia('(max-width: 600px)');
     const expandOnMobile = Boolean(root.closest('.catalog-landing + .catalog-listing'));
     const base = (field) => field.dataset.default || '';
-    const value = (field) => field.tagName === 'INPUT' ? field.value.replace(/\s/g, '') : field.value;
+    const value = (field) => {
+      if (field.type === 'search') return field.value.trim();
+      return field.tagName === 'INPUT' ? field.value.replace(/\s/g, '') : field.value;
+    };
+    const displayValue = (field, number) => number && !field.dataset.filter.startsWith('year-') ? digits.format(Number(number)) : number;
     let grid, cards, limit, shown, matched, previousSort;
     let pending, timer;
     let displayedUrl = location.pathname + location.search;
@@ -138,9 +144,13 @@
       const data = card.dataset;
       return active.every(([key, val]) => {
         if (key === 'hp-max' && val === '160') return data.low === '1';
+        if (key === 'q') return val.toLocaleLowerCase('ru').split(/\s+/).every((word) => (data.searchText || '').toLocaleLowerCase('ru').includes(word));
+        if (key === 'fuel' && val === 'hybrid') return hybridTypes.includes(data.fuel);
+        if (key === 'power') return Number(data.hp) > 0 && (val === 'over-160' ? Number(data.hp) > 160 : Number(data.hp) <= 160);
         if (key === 'body') return val.split('|').includes(data.body);
         if (key.endsWith('-min') || key.endsWith('-max')) {
-          const raw = data[key.slice(0, -4)];
+          const field = key.slice(0, -4);
+          const raw = data[field === 'price' ? 'finalPrice' : field];
           if (raw == null || raw === '') return false;
           return key.endsWith('-min') ? Number(raw) >= Number(val) : Number(raw) <= Number(val);
         }
@@ -241,12 +251,12 @@
         }
       }
       const size = server ? changed.length : active.length;
-      reset.hidden = !size;
+      reset.hidden = !size && (!sort || sort.value === base(sort));
       badge.hidden = !size;
       badge.textContent = size;
       if (server || directory) return; // Счётчик относится к выдаче на целевой странице.
       let ordered = cards;
-      if (sort.value) {
+      if (Object.hasOwn(sorts, sort.value)) {
         const [key, dir] = sorts[sort.value];
         ordered = cards.slice().sort((a, b) => {
           const x = a.dataset[key], y = b.dataset[key];
@@ -291,15 +301,18 @@
       const params = new URLSearchParams(location.search);
       // Старые ссылки из квиза задавали строгую нижнюю границу строкой в price-max.
       if (params.get('price-max') === 'over-5000000') {
-        params.delete('price-max');
+        params.set('price-max', '');
         params.set('price-min', '5000001');
       }
       for (const field of fields) {
         const key = field.dataset.filter, v = params.get(key);
-        if (v === null || (!server && (!v || base(field))) || key === 'generation') continue;
+        if (v === null || key === 'generation') continue;
         if (field.tagName === 'INPUT') {
-          if (/^\d{1,12}$/.test(v) && (key.split('-')[0] !== 'year' || v.length <= 4)) {
-            field.value = key.startsWith('year-') ? v : digits.format(Number(v));
+          if (key === 'q') field.value = v.slice(0, 100);
+          else {
+            const number = v.replace(/\s/g, '');
+            const valid = /^\d{1,12}$/.test(number) && (!key.startsWith('year-') || number.length <= 4);
+            field.value = valid ? displayValue(field, number) : '';
           }
         } else {
           if (key === 'body' && v.includes('|') && v.split('|').every((b) => Array.from(field.options).some((o) => b && o.value === b))) {
@@ -308,7 +321,11 @@
           if (!Array.from(field.options).some((o) => o.value === v) && (key === 'brand' || key === 'model') && v.length <= 100) {
             customOption(field, v);
           }
-          if (Array.from(field.options).some((o) => o.value === v)) field.value = v;
+          const options = Array.from(field.options);
+          const option = options.find((o) => o.value === v) || options
+            .filter((o) => o.dataset.match && new RegExp(o.dataset.match, 'i').test(v))
+            .sort((a, b) => Number(a.dataset.matchPriority || 0) - Number(b.dataset.matchPriority || 0))[0];
+          if (option) field.value = option.value;
         }
       }
       if (sort && Object.hasOwn(sorts, params.get('sort'))) sort.value = params.get('sort');
@@ -319,21 +336,21 @@
     form.addEventListener('input', (e) => {
       const f = e.target;
       if (!f.matches('input[data-filter]')) return;
-      f.value = f.value.replace(/[^\d\s]/g, '');
+      if (f.type !== 'search') f.value = f.value.replace(/[^\d\s]/g, '');
       shown = limit;
       render();
       if (server) updateResults({ delay: 300 });
     });
     form.addEventListener('focusout', (e) => {
       const f = e.target;
-      if (f.matches('input[data-filter]') && !f.dataset.filter.startsWith('year-')) {
-        f.value = value(f) ? digits.format(Number(value(f))) : '';
-      }
+      if (f.matches('input[data-filter]:not([type="search"])')) f.value = displayValue(f, value(f));
     });
     form.addEventListener('change', (e) => {
       const f = e.target;
       if (f.tagName !== 'SELECT') return;
       const key = f.dataset.filter;
+      if (!key) return;
+      if (key === 'power') controls['hp-max'].value = '';
       const children = dependentFilters[key] || [];
       const selected = f.selectedOptions[0];
       const custom = selected?.hasAttribute('data-custom') && base(f);
@@ -384,7 +401,7 @@
       if (!e.target.closest('[data-filters-reset], [data-filters-reset-all]')) return;
       e.preventDefault();
       for (const f of fields) f.value = base(f);
-      if (server && sort) sort.value = base(sort) || 'popular';
+      if (sort) sort.value = base(sort) || 'popular';
       shown = limit;
       dependentChoices();
       render();

@@ -1,13 +1,15 @@
 import json
+import re
 from collections import Counter
+from pathlib import Path
 from time import time
 from urllib.parse import urlencode
 
 from django.core.cache import cache
 from django.core.paginator import Paginator, InvalidPage
-from django.db.models import Case, Count, F, FloatField, Q, Value, When
+from django.db.models import Case, Count, F, FloatField, Q, TextField, Value, When
 from django.db.models.fields.json import KT
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.functions import Cast, Coalesce, Concat, NullIf
 from django.http import Http404
 from django.template.loader import render_to_string
 from lxml import etree, html
@@ -17,11 +19,13 @@ from backend.website.markup import first, put_image, replace_content
 from .models import CarLot
 
 FIELDS = {"country": "country", "brand": "brand", "model": "model",
-          "body": "attributes__body", "fuel": "attributes__engine__type", "drive": "attributes__drive",
-          "age": "attributes__ageCat"}
-SORTS = {"popular": "-popular", "price-asc": "amount", "price-desc": "-amount", "grade-desc": "-grade",
-         "grade-asc": "grade", "year-desc": "-year", "mileage-asc": "mileage"}
+          "body": "attributes__body", "age": "attributes__ageCat"}
+SORTS = {"popular": "-popular", "recent": "-pk", "price-asc": "final_amount", "price-desc": "-final_amount",
+         "year-desc": "-year", "year-asc": "year", "mileage-asc": "mileage", "mileage-desc": "-mileage",
+         "hp-desc": "-power_hp", "grade-desc": "-grade", "grade-asc": "grade"}
 COUNTRIES = {"avto-iz-yaponii": "japan", "avto-iz-korei": "korea", "avto-iz-kitaya": "china"}
+FILTER_OPTIONS = json.loads(Path(__file__).with_name("filter_options.json").read_text(encoding="utf-8"))
+HYBRID_TYPES = ["hybrid", "phev", "erev", "mhev"]
 
 
 def published_lots():
@@ -89,8 +93,47 @@ def scoped_lots(page, ids, params, model_profile=None):
     return qs.filter(external_id__in=ids)
 
 
+def option_value(field, raw):
+    value = raw.strip().lower()
+    options = FILTER_OPTIONS[field]
+    if not value or any(row["value"] == value for row in options):
+        return value
+    # Поддержка ранее сохранённых ссылок со значениями из объявления.
+    return next((row["value"] for row in options if re.search(row["pattern"], value, re.I)), raw)
+
+
+def filter_fuel_and_drive(qs, params):
+    fuel = option_value("fuel", params.get("fuel", ""))
+    if fuel:
+        hint = Case(
+            When(Q(attributes__isSeriesHybrid=True) | Q(attributes__calculator__fuel="series"), then=Value("erev")),
+            When(attributes__calculator__fuel="mild", then=Value("mhev")),
+            When(Q(attributes__isHybrid=True) | Q(attributes__calculator__hybrid=True)
+                 | Q(attributes__calculator__fuel="parallel"), then=Value("hybrid")),
+            When(Q(attributes__isElectric=True) | Q(attributes__calculator__fuel="ev"), then=Value("electric")),
+            default=Value(""),
+        )
+        qs = qs.alias(engine_text=Concat(KT("attributes__engine__subtype"), Value(" "),
+                                        KT("attributes__engine__type"), Value(" "),
+                                        KT("attributes__engine__typeRaw"), Value(" "), hint, output_field=TextField()))
+        rules = [When(engine_text__iregex=row["pattern"], then=Value(row["value"])) for row in FILTER_OPTIONS["fuel"]]
+        qs = qs.alias(fuel_type=Case(*rules)).filter(fuel_type__in=HYBRID_TYPES if fuel == "hybrid" else [fuel])
+    drive = option_value("drive", params.get("drive", ""))
+    if drive:
+        pattern = next((row["pattern"] for row in FILTER_OPTIONS["drive"] if row["value"] == drive), None)
+        qs = (qs.alias(drive_text=KT("attributes__drive")).filter(drive_text__iregex=pattern) if pattern
+              else qs.filter(attributes__drive=drive))
+    return qs
+
+
 def filtered(qs, params):
-    qs = qs.annotate(amount=Coalesce("editor_price", "rule_price", "price"))
+    order = SORTS.get(params.get("sort"), "-popular")
+    terms = params.get("q", "")[:100].split()
+    if terms:
+        qs = qs.alias(make_name=KT("attributes__brand"), model_name=KT("attributes__model"))
+        for term in terms:
+            qs = qs.filter(Q(name__icontains=term) | Q(editor_name__icontains=term) | Q(make_name__icontains=term)
+                           | Q(model_name__icontains=term))
     generation = params.get("generation")
     if generation:
         qs = qs.filter(Q(attributes__generationKey=generation) | Q(attributes__generation=generation))
@@ -103,20 +146,37 @@ def filtered(qs, params):
                 val = slug
             values = val.split("|")[:20] if field == "body" else [val]
             qs = qs.filter(**{column + "__in": values})
-    for field, col in (("price", "amount"), ("year", "year"), ("mileage", "mileage"), ("hp", "attributes__engine__powerHp")):
+    qs = filter_fuel_and_drive(qs, params)
+    if "price-min" in params or "price-max" in params or order.lstrip("-") == "final_amount":
+        amount = Coalesce("editor_price", "rule_price", "price")
+        qs = qs.alias(final_amount=Case(
+            When(editor_price__isnull=True, rule_breakdown__partial=True, then=Value(None)),
+            When(editor_price__isnull=True, rule_breakdown__partial=False, then=amount),
+            When(partial=True, then=Value(None)),
+            default=amount,
+        ))
+    power = params.get("power")
+    if power or "hp-min" in params or "hp-max" in params or order == "-power_hp":
+        qs = qs.alias(power_text=KT("attributes__engine__powerHp"))
+        qs = qs.alias(power_hp=Case(When(power_text__regex=r"^[0-9]{1,6}(\.[0-9]+)?$",
+                                        then=NullIf(Cast(F("power_text"), FloatField()), Value(0.0)))))
+    if power == "up-to-160":
+        qs = qs.filter(power_hp__lte=160)
+    elif power == "over-160":
+        qs = qs.filter(power_hp__gt=160)
+    for field, col in (("price", "final_amount"), ("year", "year"), ("mileage", "mileage"), ("hp", "power_hp")):
         for suffix, op in (("min", "gte"), ("max", "lte")):
             val = params.get(f"{field}-{suffix}", "").replace(" ", "").replace("\xa0", "")
             if field == "price" and val == "over-5000000":
-                qs = qs.filter(amount__gt=5000000)
+                qs = qs.filter(final_amount__gt=5000000)
             elif val.isascii() and val.isdigit() and len(val) <= 12:
                 if field == "hp" and suffix == "max" and val == "160":
                     qs = qs.filter(attributes__isLowPower=True)
                 else:
                     qs = qs.filter(**{col + "__" + op: int(val)})
-    order = SORTS.get(params.get("sort"), "-popular")
     if order == "-popular":
-        qs = qs.annotate(popular=Case(When(attributes__modelInTop30=True, then=Value(1)),
-                                      When(source="model-offers", then=Value(1)), default=Value(0)))
+        qs = qs.alias(popular=Case(When(attributes__modelInTop30=True, then=Value(1)),
+                                   When(source="model-offers", then=Value(1)), default=Value(0)))
     elif order.lstrip("-") == "grade":
         qs = qs.annotate(grade=Cast(KT("attributes__gradeValue"), FloatField()))
     column = F(order.lstrip("-"))
@@ -189,6 +249,10 @@ def prepare_filter_fields(section, form, qs, params):
         if key == "sort":
             control.set("form", form.get("id"))
         value = params.get(key, control.get("data-default", ""))
+        if key in FILTER_OPTIONS:
+            value = option_value(key, value)
+        elif key == "q":
+            value = value[:100]
         if control.tag == "select":
             if value and not any(o.get("value") == value for o in control.findall("option")):
                 etree.SubElement(control, "option", value=value).text = value

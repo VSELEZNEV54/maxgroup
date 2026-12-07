@@ -213,10 +213,11 @@ class SiteTests(TestCase):
         single = listing(path)
         self.assertEqual(len(single.xpath(".//*[@data-car]")), 1)
         form = single.xpath(".//form[@data-filters]")[0]
-        self.assertEqual(form.xpath(".//*[@data-filter and not(ancestor::details)]/@data-filter"),
-                         ["brand", "model", "generation"])
-        self.assertEqual(form.xpath(".//details[not(@open)]//*[@data-range]/@data-range"),
-                         ["price", "year", "mileage"])
+        self.assertEqual(form.xpath(".//*[@data-filter and not(@type='hidden') and not(ancestor::details)]/@data-filter"),
+                         ["q", "brand", "model", "generation"])
+        extra = form.xpath(".//details[not(@open)]")[0]
+        self.assertEqual(extra.xpath(".//*[@data-range]/@data-range"), ["price", "year", "mileage"])
+        self.assertTrue({"power", "drive", "fuel"}.issubset(extra.xpath(".//select[@data-filter]/@data-filter")))
         quiz = single.xpath(quiz_after_results)[0]
         self.assertEqual(quiz.get("action"), "/api/leads/")
         self.assertEqual(quiz.xpath(".//select[@name='q-model']/option[@selected]/@value"), ["harrier"])
@@ -232,6 +233,47 @@ class SiteTests(TestCase):
         self.assertFalse(empty.xpath(".//*[@data-car]"))
         self.assertTrue(empty.xpath(".//*[@data-cars-empty and not(@hidden)]"))
         self.assertTrue(empty.xpath(quiz_after_results))
+
+    def test_catalog_filters_match_fuel_subtypes_and_full_prices(self):
+        parent = SitePage.objects.get(source_path="/avto-iz-yaponii/toyota/prius/")
+        examples = [
+            # id, engine type, engine subtype, power, stored partial, quote partial, price
+            ("plug", "Plug-in Hybrid", None, 160, True, False, 3000000),
+            ("range", "Гибрид", "последовательный гибрид (EREV)", 330, False, True, 1200000),
+            ("mild", "Бензин", "мягкий гибрид 48 В", 155, False, None, 2400000),
+            ("hybrid", "гибрид", None, 120, False, None, 2600000),
+            ("petrol", "БЕНЗИН", None, 161, False, None, 1700000),
+            ("electric", "Electric", None, None, False, None, None),
+        ]
+        CarLot.objects.bulk_create([
+            CarLot(parent=parent, name=f"Toyota Prius фильтр {key}", external_id=key, slug=key, country="japan",
+                   brand="toyota", model="prius", price=price, partial=stored_partial,
+                   rule_breakdown={"partial": quote_partial, "lines": []} if quote_partial is not None else None,
+                   attributes={"drive": "AWD", "engine": {"type": fuel, "subtype": subtype, "powerHp": hp}})
+            for key, fuel, subtype, hp, stored_partial, quote_partial, price in examples
+        ])
+
+        def results(params):
+            response = self.client.get("/catalog/", {"q": "Prius фильтр", **params})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("noindex", response.headers["X-Robots-Tag"])
+            return html.fromstring(response.content.decode())
+
+        for params, expected in (
+            ({"fuel": "гибрид", "drive": "полный"}, ["plug", "range", "mild", "hybrid"]),
+            ({"fuel": "phev"}, ["plug"]), ({"fuel": "erev"}, ["range"]),
+            ({"fuel": "mhev"}, ["mild"]), ({"fuel": "gasoline"}, ["petrol"]),
+            ({"fuel": "electric"}, ["electric"]),
+            ({"power": "up-to-160", "sort": "hp-desc"}, ["plug", "mild", "hybrid"]),
+            ({"power": "over-160"}, ["range", "petrol"]),
+            ({"price-max": "2600000", "sort": "price-desc"}, ["hybrid", "mild", "petrol"]),
+            ({"sort": "price-asc"}, ["petrol", "mild", "hybrid", "plug", "range", "electric"]),
+        ):
+            with self.subTest(params=params):
+                doc = results(params)
+                self.assertEqual(doc.xpath("//*[@data-server-catalog]//*[@data-car]/@data-car"), expected)
+        form = results({"fuel": "Plug-in Hybrid"}).get_element_by_id("catalog-filters")
+        self.assertEqual(form.xpath(".//select[@name='fuel']/option[@selected]/@value"), ["phev"])
 
     def test_directory_search_targets_the_matching_vehicle_catalog(self):
         for directory, catalog in (("/podborki/", "/catalog/"), ("/avto-iz-korei/top-30/", "/avto-iz-korei/")):

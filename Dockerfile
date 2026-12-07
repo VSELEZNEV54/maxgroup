@@ -2,6 +2,7 @@ FROM node:24-bookworm-slim AS design
 WORKDIR /source
 COPY build.mjs ./
 COPY src/ src/
+COPY backend/catalog/filter_options.json backend/catalog/
 COPY data/ data/
 COPY content/ content/
 COPY assets/ assets/

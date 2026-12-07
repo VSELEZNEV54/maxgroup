@@ -3,6 +3,7 @@ import { html, esc, u, a, cx, img, price, cardPrice, km, num, typo, attrs, plura
 import { icon, stars } from '../lib/icons.mjs';
 import { leadForm } from './forms.mjs';
 import { R } from '../routes.mjs';
+import { driveFor, fuelFor } from '../data/catalog-filter-options.mjs';
 
 export { icon, stars, leadForm };
 
@@ -191,12 +192,15 @@ export function carCard(car, { i = 0, tag = 'h3', priority = false, sizes, attri
             'data-year': car.year,
             'data-age': car.ageCat,
             'data-price': car.priceRub,
+            'data-final-price': car.priceIsPartial ? null : car.priceRub,
+            'data-recent': Date.parse(car.checkedAt || car.auction?.date || '') || null,
+            'data-search-text': [car.titleFull, car.brand, car.model].filter(Boolean).join(' '),
             'data-mileage': car.mileageKm,
             'data-hp': car.engine?.powerHp,
             'data-low': car.isLowPower ? 1 : null,
-            'data-fuel': car.engine?.type,
+            'data-fuel': fuelFor(car),
             'data-body': car.body,
-            'data-drive': car.drive,
+            'data-drive': driveFor(car),
             ...attributes,
           })}>
             <a class="car__media" href="${u(car.url)}" tabindex="-1" aria-hidden="true">

@@ -3,11 +3,13 @@ import { html, esc, attrs, u, a, count, slugify } from '../lib/core.mjs';
 import { icon } from '../lib/icons.mjs';
 import { generationsFor } from '../data/generations.mjs';
 import { modelParts, OFFER_LIFETIME } from '../data/model-offers.mjs';
+import { driveOptions, fuelOptions } from '../data/catalog-filter-options.mjs';
 import { selectControl } from './select.mjs';
 import { R } from '../routes.mjs';
 
 const countryNames = { japan: 'Япония', korea: 'Корея', china: 'Китай' };
 const carsWord = ['автомобиль', 'автомобиля', 'автомобилей'];
+const powerOptions = [{ value: 'up-to-160', name: 'До 160 л.с.' }, { value: 'over-160', name: 'Больше 160 л.с.' }];
 
 function choices(cars, value, label = value) {
   const rows = new Map();
@@ -88,9 +90,9 @@ function selectField(key, title, placeholder, options, current = '', allUrl) {
   return selectControl({ id: 'catalog-' + key, kind: key, label: title, name: isSort ? undefined : key, search: vehicle, custom: vehicle,
     attributes: { 'data-sort': isSort, 'data-filter': isSort ? null : key, 'data-default': current },
     options: html`${placeholder ? `<option value=""${attrs({ 'data-url': allUrl && u(allUrl) })}>${esc(placeholder)}</option>` : ''}
-      ${options.map(({ value, name, url, make, markets, count, profile, until }) => `<option value="${esc(value)}"${attrs({ selected: value === current,
+      ${options.map(({ value, name, url, make, markets, count, profile, until, pattern, priority }) => `<option value="${esc(value)}"${attrs({ selected: value === current,
         label: vehicle ? `${name} (${count})` : null, 'data-count': count, 'data-profile': profile, 'data-until': until,
-        'data-make': make, 'data-markets': markets ? [...markets].join(' ') : null,
+        'data-make': make, 'data-markets': markets ? [...markets].join(' ') : null, 'data-match': pattern, 'data-match-priority': priority,
         'data-logo': key === 'brand' ? a('img/makes/' + value + '.webp') : null,
         'data-url': url && value !== current ? u(url) : null })}>${esc(name)}</option>`)}` });
 }
@@ -123,28 +125,34 @@ export function filtersBar(cars, { scope = {}, quizFilters = false, destination 
   const brands = ranked(scope.brands || choices(cars, (c) => c.brandSlug, (c) => c.brand), rows, 'brand');
   const models = ranked(scope.models || choices(cars, (c) => c.modelSlug, (c) => c.model),
     scope.brand ? rows.filter((r) => r.brand === scope.brand) : rows, 'model');
-  const optional = (key, label, values) => values.length > 1 ? selectField(key, label, 'Все варианты', values) : '';
+  const countries = Object.entries(countryNames).filter(([value]) => rows.some((r) => r.country === value))
+    .map(([value, name]) => ({ value, name }));
+  const bodies = choices(cars, (c) => c.body);
   const extra = [
     rangeFields('price', 'Цена', '₽'),
     rangeFields('year', 'Год выпуска'),
     rangeFields('mileage', 'Пробег', 'км'),
-    optional('country', 'Страна', choices(cars, (c) => c.country, (c) => countryNames[c.country])),
-    optional('body', 'Кузов', choices(cars, (c) => c.body)),
-    optional('fuel', 'Двигатель', choices(cars, (c) => c.engine?.type || c.fuel)),
-    optional('drive', 'Привод', choices(cars, (c) => c.drive)),
+    selectField('power', 'Мощность двигателя', 'Любая мощность', powerOptions),
+    selectField('drive', 'Привод', 'Любой привод', driveOptions),
+    selectField('fuel', 'Топливо', 'Любое топливо', fuelOptions),
+    countries.length > 1 ? selectField('country', 'Страна покупки', 'Все страны', countries) : '',
+    bodies.length > 1 ? selectField('body', 'Кузов', 'Все варианты', bodies) : '',
     quizFilters ? selectField('age', 'Возраст', 'Любой возраст', [
       { value: 'le3', name: 'До 3 лет' }, { value: '3to5', name: 'От 3 до 5 лет' }, { value: 'gt5', name: 'Старше 5 лет' },
     ]) : '',
-    cars.some((c) => c.engine?.powerHp > 160) && cars.some((c) => c.engine?.powerHp <= 160) ? selectField('hp-max', 'Мощность', 'Любая мощность',
-      [160, 200, 250].map((n) => ({ value: String(n), name: 'до ' + n + ' л.с.' }))) : '',
   ].filter(Boolean);
   return html`<form id="catalog-filters" class="filters" data-filters data-images="${u('/assets/img')}" aria-label="Фильтры автомобилей"${attrs({ action: destination && u(destination) + '#catalog-results', method: destination && 'get', 'data-facet-market': scope.market, 'data-facets': scope.facets && JSON.stringify(rows) })}>
     <script type="application/json" data-generation-options>${generationOptions(cars, scope)}</script>
+    <input type="hidden" data-filter="hp-max" name="hp-max" data-default="">
     <button class="filters__toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="catalog-fields" hidden>
       ${icon('filter')}<span>Фильтры</span><span class="filters__badge" data-filter-badge hidden></span>${icon('chevron', 'filters__caret')}
     </button>
     <div class="filters__panel" id="catalog-fields">
-      <div class="filters__grid">
+      <div class="filters__grid filters__grid--main">
+        <label class="field filters__query" for="catalog-query"><span class="field__label">Поиск по модели</span>
+          <input type="search" id="catalog-query" data-filter="q" name="q" class="field__control" maxlength="100"
+            autocomplete="off" placeholder="Например, Toyota Prius">
+        </label>
         ${selectField('brand', 'Марка', 'Все марки', brands, scope.brand, scope.countryUrl)}
         ${selectField('model', 'Модель', 'Все модели', models, scope.model, scope.brandUrl)}
         ${selectField('generation', 'Поколение', 'Сначала выберите модель', [])}
@@ -167,9 +175,12 @@ export function resultsHead(total) {
     <p class="results-head__count" data-results-count aria-live="polite">${count(total, carsWord)}</p>
     ${selectField('sort', 'Сортировка', '', [
       { value: 'popular', name: 'По популярности' },
-      { value: 'price-asc', name: 'Сначала дешевле' }, { value: 'price-desc', name: 'Сначала дороже' },
-      { value: 'grade-desc', name: 'Сначала высокая оценка' }, { value: 'grade-asc', name: 'Сначала низкая оценка' },
-      { value: 'year-desc', name: 'Сначала новее' }, { value: 'mileage-asc', name: 'Меньше пробег' },
+      { value: 'recent', name: 'Сначала свежие объявления' },
+      { value: 'price-asc', name: 'Цена ниже во Владивостоке' }, { value: 'price-desc', name: 'Цена выше во Владивостоке' },
+      { value: 'year-desc', name: 'Год выпуска — новее' }, { value: 'year-asc', name: 'Год выпуска — старше' },
+      { value: 'mileage-asc', name: 'Пробег — меньше' }, { value: 'mileage-desc', name: 'Пробег — больше' },
+      { value: 'hp-desc', name: 'Мощность — выше' },
+      { value: 'grade-desc', name: 'Аукционная оценка — выше' }, { value: 'grade-asc', name: 'Аукционная оценка — ниже' },
     ], 'popular')}
   </div></div>`;
 }

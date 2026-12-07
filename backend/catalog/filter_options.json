@@ -1,0 +1,17 @@
+{
+  "fuel": [
+    { "value": "erev", "name": "Последовательный гибрид (EREV)", "pattern": "последовательн|(?:series|sequential)[ _-]*hybrid|range[ _-]*extend|e[ -]?power|(?:^|[^a-z0-9])(?:erev|rehev)(?:$|[^a-z0-9])" },
+    { "value": "phev", "name": "Подключаемый гибрид (PHEV)", "pattern": "подключаем|plug[ _-]*in|(?:^|[^a-z0-9])(?:phev|phv)(?:$|[^a-z0-9])" },
+    { "value": "mhev", "name": "Мягкий гибрид (MHEV)", "pattern": "мягк[а-яё]* гибрид|mild[ _-]*hybrid|(?:^|[^a-z0-9])mhev(?:$|[^a-z0-9])" },
+    { "value": "hybrid", "name": "Гибрид (все виды)", "pattern": "гибрид|hybrid|(?:^|[^a-z0-9])(?:e[: -]?)?hev(?:$|[^a-z0-9])|ハイブリッド" },
+    { "value": "electric", "name": "Электромобиль", "pattern": "электромоб|электрическ|электро(?:$|[^а-яё])|electric|electro|(?:^|[^a-z0-9])(?:bev|ev)(?:$|[^a-z0-9])" },
+    { "value": "gas", "name": "Газ (LPG / CNG)", "pattern": "газ(?:$|[^а-яё])|газов|пропан|метан|(?:^|[^a-z0-9])(?:lpg|cng|lpi|lpe)(?:$|[^a-z0-9])" },
+    { "value": "gasoline", "name": "Бензин", "pattern": "бензин|gasoline|petrol|benzine|ガソリン" },
+    { "value": "diesel", "name": "Дизель", "pattern": "дизел|diesel" }
+  ],
+  "drive": [
+    { "value": "front", "name": "Передний", "pattern": "передн|(?:^|[^a-z0-9])(?:front|fwd|ff|2wd[ -]?f)(?:$|[^a-z0-9])" },
+    { "value": "rear", "name": "Задний", "pattern": "задн|(?:^|[^a-z0-9])(?:rear|rwd|fr|rr|mr)(?:$|[^a-z0-9])" },
+    { "value": "4wd", "name": "Полный (4WD)", "pattern": "полн|(?:^|[^a-z0-9])(?:awd|4wd|4x4)(?:$|[^a-z0-9])" }
+  ]
+}
