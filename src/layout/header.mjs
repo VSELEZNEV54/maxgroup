@@ -1,9 +1,10 @@
 // Шапка с мега-меню, мобильная шторка и плавающая нижняя «пилюля».
 import { html, esc, u, cx, img } from '../lib/core.mjs';
 import { icon } from '../lib/icons.mjs';
+import { btn } from '../components/ui.mjs';
 import { R } from '../routes.mjs';
-import { logo } from './logo.mjs';
 import { socialButtons } from './footer.mjs';
+import { logo } from './logo.mjs';
 
 const isCurrent = (page, url) => (page.url === url || (url !== '/' && page.url.startsWith(url)) ? ' aria-current="page"' : '');
 
@@ -18,15 +19,15 @@ function currentSection(page, item) {
 const telegram = (site) => {
   const manager = site.socials.telegramManager;
   const link = manager || site.socials.telegram;
-  return link ? { url: link.url, label: manager ? 'Написать в Telegram' : 'Telegram-канал', short: manager ? 'Telegram' : 'Telegram-канал' } : null;
+  return link ? { url: link.url, label: manager ? 'Написать в Telegram' : 'Telegram-канал' } : null;
 };
 
 function countryLabel(c) {
   return html`<span class="country-label">${img({ src: 'assets/' + c.flag, alt: '', cls: 'country-label__flag', lazy: false })}${esc(c.navTitle)}</span>`;
 }
 
-function brandLink(b, from) {
-  return html`<a href="${esc(u(b.url))}"${b.count ? '' : ` aria-label="Подобрать ${esc(b.name)} ${esc(from)}"`}>${esc(b.name)}${b.count ? `<small>${b.count}</small>` : ''}</a>`;
+function brandLink(b) {
+  return html`<a href="${esc(u(b.url))}">${esc(b.name)}${b.count ? `<small>${b.count}</small>` : ''}</a>`;
 }
 
 function catalogTopLink(country, page) {
@@ -39,7 +40,7 @@ function catalogTopLink(country, page) {
 function megaCatalog(ctx, page) {
   const { nav } = ctx;
   return html`
-        <div class="mega" id="mega-catalog">
+        <div class="mega" id="mega-catalog" inert>
           <div class="container mega__inner">
             ${nav.countries.map(
               (c) => html`
@@ -50,9 +51,9 @@ function megaCatalog(ctx, page) {
               </div>
               ${catalogTopLink(c, page)}
               <ul class="mega__list mega__list--makes" aria-label="Марки ${esc(c.from)}">
-                ${c.brands.map((b) => `<li>${brandLink(b, c.from)}</li>`)}
+                ${ctx.brandsOf(c.slug).map((b) => `<li>${brandLink(b)}</li>`)}
               </ul>
-              <a class="more mega__all" href="${u(c.url)}">Все авто ${esc(c.from)}</a>
+              ${btn(`Все авто ${c.from}`, c.url, { size: 'sm', block: true })}
             </div>`
             )}
             <div class="mega__col">
@@ -79,7 +80,7 @@ function megaList(id, groups, promo) {
       </div>
     </div>` : '';
   return html`
-        <div class="mega mega--simple" id="${id}">
+        <div class="mega mega--simple" id="${id}" inert>
           <div class="container mega__inner">
             ${groups.map(
               (g) => html`
@@ -98,7 +99,6 @@ function megaList(id, groups, promo) {
 export function header(ctx, page) {
   const { site, nav } = ctx;
   const phone = site.contacts.phones[0];
-  const socials = socialButtons(site, [site.socials.telegramManager ? 'telegramManager' : 'telegram', 'whatsapp', 'max', 'instagram', 'youtube', 'vk']);
   const catalogCurrent = ['catalog', 'country', 'brand', 'model', 'car', 'selection'].includes(page.type) ? ' aria-current="page"' : '';
   return html`
     <header class="${cx('header', page.headerOver && 'header--over')}" data-header>
@@ -116,16 +116,11 @@ export function header(ctx, page) {
           </div>` : `<div class="nav__item"><a class="nav__link" href="${u(item.url)}"${isCurrent(page, item.url)}>${esc(item.name)}</a></div>`)}
         </nav>
         <div class="header__side">
-          <nav class="header__icons" aria-label="Социальные сети Макс Групп">${socials}</nav>
-          <details class="header__social-menu">
-            <summary class="icon-btn" aria-label="Социальные сети" title="Социальные сети">${icon('share')}</summary>
-            <nav aria-label="Социальные сети Макс Групп">${socials}</nav>
-          </details>
           <div class="header__phone">
             <a href="tel:${phone.tel}" aria-label="Позвонить ${esc(phone.label)}">${icon('phone')}<span>${esc(phone.label)}</span></a>
             <span>${esc(site.contacts.hoursShort)}</span>
           </div>
-          <a class="btn btn--primary btn--sm header__cta" href="${u('/kalkulyator/')}" data-modal="request" data-modal-subject="Расчет стоимости авто"><span>Рассчитать<span class="header__cta-rest"> стоимость</span></span></a>
+          <a class="btn btn--primary btn--sm header__cta" href="${u(R.calculator)}" data-modal="request" data-modal-subject="Расчет стоимости авто">Рассчитать стоимость</a>
           <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="drawer" data-burger><span></span><span></span></button>
         </div>
       </div>
@@ -135,24 +130,30 @@ export function header(ctx, page) {
 export function drawer(ctx, page) {
   const { site, nav } = ctx;
   const phone = site.contacts.phones[0];
-  const tg = telegram(site);
+  const socials = socialButtons(site, [
+    site.socials.telegramManager?.url ? 'telegramManager' : 'telegram',
+    'whatsapp', 'max', 'instagram', 'youtube', 'vk',
+  ]);
   const plus = icon('plus');
   return html`
-    <div class="drawer" id="drawer" aria-hidden="true" data-drawer>
+    <div class="drawer" id="drawer" aria-hidden="true" data-drawer inert>
       <ul class="drawer__nav" aria-label="Меню сайта">
         ${nav.countries.map(
-          (c) => html`
+          (c) => {
+            const brands = ctx.brandsOf(c.slug);
+            return html`
         <li class="drawer__catalog-section">
           <details>
             <summary>${countryLabel(c)} ${plus}</summary>
             ${catalogTopLink(c, page)}
+            ${btn(`Все авто ${c.from} (${c.count})`, c.url, { block: true })}
             <div class="drawer__sub">
-              <a class="is-strong" href="${u(c.url)}">Все авто ${esc(c.from)} (${c.count})</a>
-              ${c.brands.slice(0, 12).map((b) => brandLink(b, c.from))}
-              ${c.brands.length > 12 && html`<details class="drawer__makes"><summary>Еще марки ${plus}</summary><div class="drawer__sub">${c.brands.slice(12).map((b) => brandLink(b, c.from))}</div></details>`}
+              ${brands.slice(0, 12).map(brandLink)}
+              ${brands.length > 12 && html`<details class="drawer__makes"><summary>Еще марки ${plus}</summary><div class="drawer__sub">${brands.slice(12).map(brandLink)}</div></details>`}
             </div>
           </details>
-        </li>`
+        </li>`;
+          }
         )}
         <li class="drawer__catalog-section">
           <details>
@@ -174,10 +175,11 @@ export function drawer(ctx, page) {
       </ul>
       <div class="drawer__foot">
         <a class="btn btn--primary btn--block" href="${u('/kalkulyator/')}" data-modal="request" data-modal-subject="Расчет стоимости авто">Рассчитать стоимость</a>
-        <div class="form__row">
-          ${site.socials.whatsapp ? `<a class="btn btn--wa btn--block" href="${esc(site.socials.whatsapp.url)}" target="_blank" rel="noopener">${icon('whatsapp')} WhatsApp</a>` : ''}
-          ${tg ? `<a class="btn btn--tg btn--block" href="${esc(tg.url)}" target="_blank" rel="noopener">${icon('telegram')} ${tg.short}</a>` : ''}
-        </div>
+        ${socials && html`
+          <nav class="drawer__socials" aria-labelledby="drawer-socials-title">
+            <p id="drawer-socials-title">Мы в социальных сетях</p>
+            <div class="drawer__social-links">${socials}</div>
+          </nav>`}
       </div>
       <div class="drawer__contacts">
         <a href="tel:${phone.tel}">${esc(phone.label)}</a>
@@ -192,7 +194,7 @@ export function dock(ctx) {
   const tg = telegram(site);
   // на телефоне в «пилюле» четыре элемента по 44px: кнопка, WhatsApp, звонок, меню — Telegram остается в меню и футере
   return html`
-    <div class="dock" data-dock>
+    <div class="dock" data-dock inert>
       <a class="dock__cta" href="${u('/kalkulyator/')}" data-modal="request" data-modal-subject="Расчет стоимости авто"><span>Рассчитать<span class="dock__cta-rest"> стоимость</span></span></a>
       ${site.socials.whatsapp ? `<a class="dock__btn" href="${esc(site.socials.whatsapp.url)}" target="_blank" rel="noopener" aria-label="Написать в WhatsApp">${icon('whatsapp')}</a>` : ''}
       ${tg ? `<a class="dock__btn u-hide-mobile" href="${esc(tg.url)}" target="_blank" rel="noopener" aria-label="${tg.label}">${icon('telegram')}</a>` : ''}

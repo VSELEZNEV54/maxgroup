@@ -1,0 +1,19 @@
+/* Фирменный акцент сайта и отдельных квизов. */
+:root {
+  --brand-gradient-start: #0c2442;
+  --brand-gradient-end: #23409e;
+  --brand-gradient: linear-gradient(152deg, var(--brand-gradient-start), var(--brand-gradient-end));
+  --brand-gradient-hover: linear-gradient(152deg,
+    color-mix(in srgb, var(--brand-gradient-start), black 8%),
+    color-mix(in srgb, var(--brand-gradient-end), black 8%));
+  --brand-gradient-press: linear-gradient(152deg,
+    color-mix(in srgb, var(--brand-gradient-start), black 16%),
+    color-mix(in srgb, var(--brand-gradient-end), black 16%));
+
+  --accent: var(--brand-gradient-end);
+  --accent-fill: var(--brand-gradient);
+  --accent-press: color-mix(in srgb, var(--accent), black 16%);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-on-dark: color-mix(in srgb, var(--accent), white 64%);
+  accent-color: var(--accent);
+}

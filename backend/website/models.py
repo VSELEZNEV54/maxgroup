@@ -84,10 +84,14 @@ class SitePage(Page):
     source_present = models.BooleanField(default=True, editable=False)
     kind = models.CharField(max_length=60, blank=True, editable=False)
     allow_index = models.BooleanField("Открыть для поиска", default=True)
+    share_image = models.ForeignKey(
+        "wagtailimages.Image", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name="Обложка ссылки", help_text="Если поле пустое, используется обложка страницы из шаблона.",
+    )
     body = StreamField([("original", SourceSection()), ("section", TextSection()), ("link", LinkBlock()), ("video", VideoBlock())],
                        blank=True, verbose_name="Блоки страницы")
     content_panels = Page.content_panels + [FieldPanel("body")]
-    promote_panels = Page.promote_panels + [FieldPanel("allow_index")]
+    promote_panels = Page.promote_panels + [FieldPanel("allow_index"), FieldPanel("share_image")]
     subpage_types = ["website.SitePage"]
 
     class Meta:
@@ -99,7 +103,7 @@ class SitePage(Page):
             if prefix == "page" and number.isascii() and number.isdigit() and len(number) <= 8:
                 return RouteResult(self, kwargs={"number": int(number)})
         if len(path_components) == 1 and self.live:
-            lot = self.lots.filter(slug=path_components[0], available=True, source_present=True).select_related("cover", "parent").first()
+            lot = self.lots.filter(slug=path_components[0], available=True).select_related("cover", "parent").first()
             if lot is not None:
                 return RouteResult(self, kwargs={"lot": lot})
         return super().route(request, path_components)

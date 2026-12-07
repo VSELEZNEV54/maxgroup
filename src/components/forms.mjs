@@ -11,6 +11,8 @@ const nextId = (p) => `${p}-${++uid}`;
 export const resetFormIds = () => { uid = 0; };
 
 const FIELD = {
+  email: (id) => html`<label class="field" for="${id}-email"><span class="field__label">Электронная почта (по желанию)</span>
+    <input class="field__control" type="email" name="email" id="${id}-email" maxlength="254" autocomplete="email"></label>`,
   name: (id, o) => html`
       <label class="field">
         <span class="field__label">${esc(o.nameLabel || 'Как к вам обращаться')}</span>

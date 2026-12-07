@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { calcCore as core, exampleInputs } from '../src/components/calc.mjs';
+import { calculateVehicleQuote } from '../frontend/server/pricing.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const raw = JSON.parse(readFileSync(join(root, 'data/source/calc-rules.json'), 'utf8'));
@@ -181,16 +182,24 @@ check('Корея: дороже 50 000 $ — надбавка', kr({ price: 7000
 check('Китай: ограничений нет', core.calc({ country: 'china', price: 200000, year: 2024, cc: 2500, hp: 250, date }, raw).warnings.filter((w) => /^(jp|kr)-/.test(w.code)).length, 0);
 
 // комиссия по ступеням и доставка по типу кузова
+const commissionCases = [
+  [1, 75000], [1700000, 75000], [1700999, 75000], [1701000, 90000],
+  [3100000, 90000], [3100999, 90000], [3101000, 105000],
+  [4100000, 105000], [4101000, 120000],
+  [5500000, 120000], [5501000, 140000],
+  [7000000, 140000], [7001000, 160000], [8000000, 160000], [8000001, 160000]
+];
 for (const country of ['japan', 'korea', 'china']) {
-  for (const [price, fee] of [[1, 75000], [3000000, 75000], [3000001, 85000], [4000000, 85000],
-    [4000001, 100000], [10000000, 100000], [10000001, 120000]]) {
-    const result = core.calc({ country, currency: 'RUB', price, year: 2022, cc: 1500, hp: 100, date }, raw);
+  for (const [price, fee] of commissionCases) {
+    const result = core.calc({ country, currency: 'RUB', price, year: 2022, cc: 1500, hp: 100, date }, compact);
     check(country + ' / ' + price + ' ₽: комиссия', result.commissionRub, fee);
+    check(country + ' / ' + price + ' ₽: отметка об ориентире', result.warnings.some((w) => w.code === 'commission-estimate'), price > 8000000);
   }
 }
 for (const t of raw.defaults.commissionTiers) {
-  if (t.maxCarPriceRub === null) continue;
-  check(`комиссия: авто до ${t.maxCarPriceRub} ₽`, core.calc({ country: 'china', price: (t.maxCarPriceRub - 1000) / raw.rates.cbr[date].CNY, year: 2022, cc: 1500, hp: 100, date }, raw).commissionRub, t.commissionRub);
+  const price = t.maxCarPriceRub / raw.rates.cbr[date].CNY;
+  const result = core.calc({ country: 'china', price, year: 2022, cc: 1500, hp: 100, date }, raw);
+  check(`комиссия: авто до ${t.maxCarPriceRub} ₽ по курсу`, result.commissionRub, t.commissionRub);
 }
 for (const c of raw.delivery.cities) for (const b of ['sedan', 'crossover', 'suv']) check(`доставка: ${c.city}, ${b}`, calc({ city: c.slug, body: b }).delivery.rub, c.truckRub[b]);
 
@@ -262,6 +271,22 @@ check('нулевая цена не заменяется примером при
 check('у старой ссылки с местной ценой прежний формат', view.query({ country: 'japan', price: 1100000, currency: 'local', unit: 'local' }), 'country=japan&price=1100000');
 check('кузов сохраняется и до выбора города', view.query({ body: 'suv' }), 'body=suv');
 check('цена по умолчанию задана в валюте страны', run({ country: 'china', currency: 'RUB' }).input.currency, 'CNY');
+
+const purchase = { priceInCountry: { amount: 2151000, currency: 'JPY', basis: 'fob' },
+  calculator: { year: 2026, fuel: 'ice', cc: 1200, hp: 87 } };
+const quote = calculateVehicleQuote(purchase, 'japan', compact, core.calc, date);
+const rubFor = (quote, key) => quote.lines.lines.find(line => line.key === key)?.rub;
+check('смета FOB: расходы в Японии входят в цену продавца', rubFor(quote, 'japan_local'), 0);
+check('смета FOB: отдельно начисляется фрахт', rubFor(quote, 'freight'), Math.round(compact.costs.japan.freightJpy * compact.rates.JPY));
+check('смета FOB: комиссия из опубликованной шкалы', rubFor(quote, 'service_fee'), 75000);
+check('смета FOB: есть полный предварительный расчёт', quote.lines.partial, false);
+check('смета FOB: сумма всех начислений равна итогу', quote.lines.lines.reduce((sum, line) => sum + line.rub, 0), quote.price);
+
+const hybrid = calculateVehicleQuote({ ...purchase, calculator: { year: 2023, fuel: 'parallel', cc: 1800, hp: 98 } }, 'japan', compact, core.calc, date);
+check('смета гибрида без 30-минутной мощности остаётся частичной', hybrid.lines.partial, true);
+check('смета гибрида: таможенные платежи рассчитаны', rubFor(hybrid, 'customs_payments') > 0, true);
+check('смета гибрида: утильсбор уточняется', rubFor(hybrid, 'recycling_fee'), null);
+check('смета без цены покупки не подменяется общей ценой поставщика', calculateVehicleQuote({ price: 1800000 }, 'japan', compact, core.calc, date), null);
 
 // --- отчёт -----------------------------------------------------------------------------------
 

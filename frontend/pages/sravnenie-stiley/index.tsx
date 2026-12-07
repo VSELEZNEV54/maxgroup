@@ -64,7 +64,7 @@ export default function HomeStyleComparison({ basePath }: ComparisonProps) {
       <div className={styles.bar}>
         <div className={styles.intro}>
           <h1 className={styles.title}>Сравнение главной</h1>
-          <p>Рекомендуем «Новый сайт». Inter Tight сохраняет меню и карточки компактными, а насыщенный синий выделяет ключевые кнопки.</p>
+          <p>В обеих версиях используется Inter Tight. Вариант по брендбуку оформлен в приглушённой синей палитре.</p>
         </div>
         <fieldset className={styles.switcher}>
           <legend className={styles.visuallyHidden}>Оформление главной</legend>

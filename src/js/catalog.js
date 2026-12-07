@@ -46,6 +46,15 @@
     const base = (field) => field.dataset.default || '';
     const value = (field) => field.tagName === 'INPUT' ? field.value.replace(/\s/g, '') : field.value;
     let grid, cards, limit, shown, matched, previousSort;
+    let pending, timer;
+    let displayedUrl = location.pathname + location.search;
+    const message = document.createElement('p');
+    if (server) {
+      message.className = 'small u-mt-3';
+      message.setAttribute('role', 'status');
+      message.hidden = true;
+      form.after(message);
+    }
 
     function inventory() {
       grid = root.querySelector('[data-cars]');
@@ -65,7 +74,14 @@
       for (const [field, list] of [[controls.brand, inCountry], [controls.model, inBrand]]) {
         const key = field.dataset.filter;
         const totals = new Map();
-        for (const row of list) totals.set(row[key], (totals.get(row[key]) || 0) + Number(row.count ?? 1));
+        for (const row of list) {
+          const n = Number(row.count ?? 1);
+          totals.set(row[key], (totals.get(row[key]) || 0) + n);
+          if (key === 'model') {
+            const marketModel = row.model + '@' + row.country;
+            totals.set(marketModel, (totals.get(marketModel) || 0) + n);
+          }
+        }
         let unavailableSelection;
         for (const option of field.options) {
           if (!option.value) continue;
@@ -79,14 +95,13 @@
           const profile = markets && (!country || markets.includes(country))
             && (key !== 'model' || !brand || option.dataset.make === brand);
           let n = totals.get(option.value) || 0;
-          if (option.dataset.profile) {
+          if (option.dataset.profile && !server) {
             n = Number(option.dataset.count);
-            if (!server && option.dataset.profile === root.dataset.modelProfile) n = cards.length;
+            if (option.dataset.profile === root.dataset.modelProfile) n = cards.length;
             else if (option.dataset.until && Number(option.dataset.until) <= Date.now()) n = 0;
           }
           option.dataset.count = n;
           option.label = option.textContent + ' (' + digits.format(n) + ')';
-          // На странице марки или модели часть пунктов ведет в соседние разделы.
           const unavailable = !base(field) && !totals.has(option.value) && !profile;
           if (unavailable && option.selected) unavailableSelection = option.value;
           option.hidden = option.disabled = unavailable;
@@ -99,10 +114,11 @@
         }
       }
       const field = controls.generation;
-      const modelCars = inBrand.filter((c) => c.model === model);
+      const [modelSlug] = model.split('@');
+      const modelCars = inBrand.filter((c) => c.model === modelSlug);
       const modelBrands = [...new Set(modelCars.map((c) => c.brand))];
       const make = brand || (modelBrands.length === 1 ? modelBrands[0] : '');
-      const history = generations[make + '/' + model] || [];
+      const history = generations[make + '/' + modelSlug] || [];
       const hint = !model ? 'Сначала выберите модель' : !make ? 'Сначала выберите марку' : 'Нет данных о поколении';
       field.replaceChildren(new Option(history.length ? 'Все поколения' : hint, ''));
       for (const row of history) {
@@ -137,7 +153,7 @@
       for (const field of fields) {
         const v = value(field);
         const key = field.dataset.filter;
-        if (v && v !== base(field)) params.set(key, v);
+        if (v !== base(field) && (v || server)) params.set(key, v);
         else params.delete(key);
       }
       if (sort && sort.value !== base(sort)) params.set('sort', sort.value);
@@ -152,8 +168,68 @@
       location.assign(url);
     }
 
+    async function loadResults(url, { commit = true, scroll = false } = {}) {
+      clearTimeout(timer);
+      pending?.abort();
+      const request = new AbortController();
+      pending = request;
+      grid.setAttribute('aria-busy', 'true');
+      message.hidden = true;
+      try {
+        const response = await fetch(url, { signal: request.signal });
+        if (!response.ok) throw new Error('Catalog HTTP ' + response.status);
+        const doc = document.createElement('template');
+        doc.innerHTML = await response.text();
+        if (request.signal.aborted) return;
+        const results = doc.content.querySelector('[data-server-catalog]');
+        const nextGrid = results?.querySelector('[data-cars]');
+        if (!nextGrid) throw new Error('Missing catalog results');
+        const oldPagination = root.querySelector('[data-catalog-pagination]');
+        const pagination = results.querySelector('[data-catalog-pagination]');
+        oldPagination?.remove();
+        grid.replaceWith(nextGrid);
+        if (pagination) nextGrid.after(pagination);
+        const head = root.querySelector('[data-results-head]');
+        const nextHead = results.querySelector('[data-results-head]');
+        head.hidden = nextHead.hidden;
+        head.querySelector('[data-results-count]').textContent = nextHead.querySelector('[data-results-count]').textContent;
+        const empty = root.querySelector('[data-cars-empty]');
+        const nextEmpty = results.querySelector('[data-cars-empty]');
+        if (empty && nextEmpty) empty.replaceWith(nextEmpty);
+        if (quiz) quiz.hidden = doc.content.getElementById(quiz.id)?.hidden ?? true;
+        inventory();
+        displayedUrl = url.pathname + url.search;
+        if (commit && displayedUrl !== location.pathname + location.search) history.pushState(history.state, '', url);
+        if (scroll) {
+          if (phone.matches) disclosure(false);
+          root.querySelector('#catalog-results').scrollIntoView({ block: 'start' });
+        }
+      } catch {
+        if (!request.signal.aborted) {
+          message.textContent = 'Не удалось обновить выдачу. Нажмите «Показать автомобили», чтобы повторить.';
+          message.hidden = false;
+        }
+      } finally {
+        if (pending === request) {
+          grid.removeAttribute('aria-busy');
+          pending = undefined;
+        }
+      }
+    }
+
+    function updateResults({ delay = 0, scroll = false } = {}) {
+      clearTimeout(timer);
+      pending?.abort();
+      if (form.querySelector('[aria-invalid="true"]')) return;
+      const url = paramsFor(new URL(form.action));
+      url.hash = location.hash;
+      if (delay) timer = setTimeout(() => loadResults(url), delay);
+      else loadResults(url, { scroll });
+    }
+
     function render(sync = true) {
-      const active = fields.filter((f) => value(f) && value(f) !== base(f)).map((f) => [f.dataset.filter, value(f)]);
+      const changed = fields.filter((f) => value(f) !== base(f));
+      const active = changed.filter(value).map((f) => [f.dataset.filter, value(f)]);
       for (const range of form.querySelectorAll('[data-range]')) {
         const lo = controls[range.dataset.range + '-min'], hi = controls[range.dataset.range + '-max'];
         const reversed = Boolean(value(lo) && value(hi) && Number(value(lo)) > Number(value(hi)));
@@ -164,9 +240,10 @@
           else f.removeAttribute('aria-describedby');
         }
       }
-      reset.hidden = !active.length;
-      badge.hidden = !active.length;
-      badge.textContent = active.length;
+      const size = server ? changed.length : active.length;
+      reset.hidden = !size;
+      badge.hidden = !size;
+      badge.textContent = size;
       if (server || directory) return; // Счётчик относится к выдаче на целевой странице.
       let ordered = cards;
       if (sort.value) {
@@ -219,7 +296,7 @@
       }
       for (const field of fields) {
         const key = field.dataset.filter, v = params.get(key);
-        if (!v || base(field) || key === 'generation') continue;
+        if (v === null || (!server && (!v || base(field))) || key === 'generation') continue;
         if (field.tagName === 'INPUT') {
           if (/^\d{1,12}$/.test(v) && (key.split('-')[0] !== 'year' || v.length <= 4)) {
             field.value = key.startsWith('year-') ? v : digits.format(Number(v));
@@ -245,6 +322,7 @@
       f.value = f.value.replace(/[^\d\s]/g, '');
       shown = limit;
       render();
+      if (server) updateResults({ delay: 300 });
     });
     form.addEventListener('focusout', (e) => {
       const f = e.target;
@@ -260,7 +338,7 @@
       const selected = f.selectedOptions[0];
       const custom = selected?.hasAttribute('data-custom') && base(f);
       const destination = custom ? controls.brand.options[0].dataset.url : selected?.dataset.url;
-      if (destination) {
+      if (destination && !server && !directory) {
         const target = new URL(destination, location.href);
         const preset = new URLSearchParams(target.search);
         const url = paramsFor(target);
@@ -274,14 +352,18 @@
         location.assign(url);
         return;
       }
-      for (const name of children) controls[name].value = base(controls[name]);
+      for (const name of children) {
+        controls[name].value = server && f.value !== base(f) ? '' : base(controls[name]);
+      }
       dependentChoices();
       shown = limit;
       render();
+      if (server) updateResults();
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (server || directory) { showResults(); return; }
+      if (server) { updateResults({ scroll: true }); return; }
+      if (directory) { showResults(); return; }
       if (phone.matches) disclosure(false);
       root.querySelector('#catalog-results').scrollIntoView({ block: 'start' });
     });
@@ -294,7 +376,7 @@
     phone.addEventListener('change', () => disclosure(expandOnMobile));
     disclosure(expandOnMobile);
     sort?.addEventListener('change', () => {
-      if (server) { showResults(); return; }
+      if (server) { updateResults(); return; }
       shown = limit;
       render();
     });
@@ -302,10 +384,11 @@
       if (!e.target.closest('[data-filters-reset], [data-filters-reset-all]')) return;
       e.preventDefault();
       for (const f of fields) f.value = base(f);
-      if (server) { location.assign(paramsFor(new URL(form.action))); return; }
+      if (server && sort) sort.value = base(sort) || 'popular';
       shown = limit;
       dependentChoices();
       render();
+      if (server) updateResults();
     });
     more?.addEventListener('click', () => { shown += limit; render(); });
     root.addEventListener('catalog:updated', () => {
@@ -313,6 +396,26 @@
       dependentChoices();
       render();
     });
+    if (server) {
+      // При возврате браузер может восстановить несохранённый выбор поверх серверной выдачи.
+      function restoreFilters() {
+        setTimeout(() => {
+          for (const field of fields) field.value = base(field);
+          if (sort) sort.value = base(sort) || 'popular';
+          readUrl();
+          render(false);
+          if (displayedUrl !== location.pathname + location.search) loadResults(new URL(location.href), { commit: false });
+          else {
+            clearTimeout(timer);
+            pending?.abort();
+          }
+        }, 0);
+      }
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') restoreFilters();
+      });
+      window.addEventListener('popstate', restoreFilters);
+    }
     inventory();
     readUrl();
     render();

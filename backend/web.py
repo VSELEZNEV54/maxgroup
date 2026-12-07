@@ -30,6 +30,8 @@ class RequestLogMiddleware:
         response["X-Request-ID"] = request.request_id
         if not settings.SITE_INDEXABLE:
             response["X-Robots-Tag"] = "noindex, nofollow"
+        elif response.status_code >= 400 or request.path.startswith(("/admin/", "/api/", "/_util/", "/model-inventory/")):
+            response["X-Robots-Tag"] = "noindex"
         if request.path != "/health/":
             logging.getLogger("maxgroup.web").info("request", extra={"fields": {
                 "request_id": request.request_id, "method": request.method,

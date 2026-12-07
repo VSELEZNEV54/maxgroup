@@ -157,7 +157,7 @@ export function fullCalc(ctx, { state, tips = {}, links = {}, budgets = [], subj
   };
 
   return html`
-        <div class="calc" data-calc data-calc-links="${json(links)}" data-calc-defaults="${json(COUNTRY_DEFAULTS)}">
+        <div class="calc" data-calc data-calc-initial="${json(s)}" data-calc-links="${json(links)}" data-calc-defaults="${json(COUNTRY_DEFAULTS)}">
           <div class="note calc-ref" data-calc-ref role="note" hidden>${icon('info')}<div>${typo(`<b>Параметры перенесены из карточки автомобиля.</b> Калькулятор считает по курсам ЦБ и ставкам на ${ratesDate} и по типовым расходам. Цена в карточке рассчитана на сайте на дату публикации, поэтому суммы могут отличаться. Если мощности в карточке не было, укажите ее: от нее зависит утилизационный сбор.`)}</div></div>
 
           <div class="calc__grid">
@@ -293,7 +293,7 @@ export function fullCalc(ctx, { state, tips = {}, links = {}, budgets = [], subj
             </div>
           </div>
 
-          <div class="calc-dock" data-calc-dock>
+          <div class="calc-dock" data-calc-dock inert>
             <a class="calc-dock__sum" href="#calc-result"><span data-calc-out="caption">${esc(view.caption(r, mode))}</span><b data-calc-out="total">${view.total(r, mode)}</b></a>
             <a class="btn btn--primary btn--sm" href="${u(R.contacts)}"${attrs(modalAttrs)}>Точный расчет</a>
           </div>
@@ -320,7 +320,7 @@ export function miniCalc(ctx, { country, title, lead, tag = 'h2', rules: withRul
   const params = { country: c, price: d.price, unit: 'RUB', year: d.year, cc: d.cc, hp: d.hp };
   const dateShort = fmt.dateShort(Date.parse(rules.date));
   return html`
-        <div class="mcalc" data-calc-mini data-dock-hide data-calc-url="${esc(u(R.calculator))}"${reveal()}>
+        <div class="mcalc" data-calc-mini data-calc-initial="${json({country:c,price:d.price,year:d.year,fuel:'ice',cc:d.cc,hp:d.hp})}" data-dock-hide data-calc-url="${esc(u(R.calculator))}"${reveal()}>
           <form class="mcalc__form" action="${esc(u(R.calculator))}" method="get" novalidate autocomplete="off">
             <div class="mcalc__head">
               ${label('Калькулятор')}

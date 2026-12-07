@@ -515,11 +515,11 @@ a.droute__name:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.dcar:hover .dcar__media img {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dcar:hover .dcar__media img { transform: scale(1.025); }
 }
 
 .dcar__body {
@@ -704,7 +704,7 @@ a.droute__name:hover {
   align-items: start;
   padding: clamp(20px, 2.3vw, 34px) 0;
   border-bottom: 1px solid var(--line);
-  transition: padding var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .dpick__icon {
@@ -740,7 +740,6 @@ a.droute__name:hover {
 }
 
 .dpick:hover {
-  padding-left: 10px;
   color: var(--accent);
 }
 

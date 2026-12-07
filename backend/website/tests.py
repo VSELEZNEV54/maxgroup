@@ -1,6 +1,9 @@
 import json
 from collections import Counter
 from io import BytesIO, StringIO
+from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 from django.conf import settings
@@ -57,14 +60,106 @@ class SiteTests(TestCase):
     def test_page_registry_and_indexing(self):
         ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         original = ET.parse(settings.RELEASE_DIR / "sitemap.xml")
-        current = ET.fromstring(self.client.get("/sitemap.xml").content)
         loc = "s:url/s:loc"
-        self.assertEqual({e.text for e in original.findall(loc, ns)}, {e.text for e in current.findall(loc, ns)})
+        self.assertEqual(self.client.get("/sitemap.xml").status_code, 404)
+        with override_settings(SITE_INDEXABLE=True):
+            current = ET.fromstring(self.client.get("/sitemap.xml").content)
+            self.assertEqual({e.text for e in original.findall(loc, ns)}, {e.text for e in current.findall(loc, ns)})
+            self.assertEqual(self.client.get("/articles/volkswagen-lamando-l-ili-audi-a3l").headers["Location"],
+                             "/blog/volkswagen-lamando-l-ili-audi-a3l/")
+            filtered = self.client.get("/catalog/?price-max=4000000&sort=price-desc")
+            self.assertIn("noindex", filtered.headers["X-Robots-Tag"])
+            doc = html.fromstring(filtered.content.decode())
+            self.assertEqual(doc.xpath("//link[@rel='canonical']/@href"), [settings.SEO_ORIGIN + "/catalog/"])
+            unfiltered = self.client.get("/catalog/?utm_source=seo")
+            self.assertNotIn("X-Robots-Tag", unfiltered)
         self.assertEqual(self.client.get("/no-such-page-maxgroup/").status_code, 404)
-        self.assertIn(b"Disallow: /", self.client.get("/robots.txt").content)
+        robots = self.client.get("/robots.txt").content.decode()
+        self.assertNotIn("Sitemap:", robots)
+        self.assertNotIn("Disallow: /\n", robots)
         response = self.client.get("/")
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
         self.assertEqual(response.status_code, 200)
+
+    @override_settings(SITE_INDEXABLE=True, PUBLIC_ORIGIN="https://www.maxgroupvl.ru",
+                       INDEXNOW_MODE="live", INDEXNOW_KEY="test-only-123456")
+    def test_search_follows_published_revisions_and_slug_changes(self):
+        page = SitePage(title="Проверка осмотра", slug="seo-review-draft", live=False, body=[
+            ("section", {"heading": "Что проверяем", "text": "<p>Сверяем документы и состояние кузова.</p>"}),
+        ])
+        self.root.add_child(instance=page)
+        old = "/seo-review-draft/"
+        new = "/seo-review-ready/"
+
+        def published():
+            response = self.client.get("/_util/seo/publications.json")
+            locations = ET.fromstring(self.client.get("/sitemap.xml").content).findall(".//{*}loc")
+            paths = {e.text.removeprefix(settings.SEO_ORIGIN) for e in locations if "/assets/" not in e.text}
+            self.assertEqual(set(response.json()["urls"]), paths)
+            return response.json()["urls"]
+
+        self.assertNotIn(old, published())
+        self.assertEqual(self.client.get(old).status_code, 404)
+        page.save_revision().publish()
+        first = published()[old]
+        fallback = html.fromstring(self.client.get(old).content.decode())
+        self.assertEqual(fallback.xpath("//meta[@name='description']/@content"),
+                         ["Сверяем документы и состояние кузова."])
+        page.seo_title = "SEO заголовок осмотра"
+        page.search_description = "Редакторское описание проверки."
+        image = BytesIO()
+        PillowImage.new("RGB", (240, 126), "navy").save(image, "PNG")
+        image.seek(0)
+        page.share_image = get_image_model().objects.create(title="Обложка проверки", file=ImageFile(image, name="seo.png"))
+        draft = page.save_revision()
+        self.assertEqual(published()[old], first)
+        draft.publish()
+        second = published()[old]
+        self.assertNotEqual(second, first)
+        page.save_revision().publish()
+        self.assertEqual(published()[old], second)
+        page.slug = new.strip("/")
+        with self.captureOnCommitCallbacks(execute=True):
+            page.save_revision().publish()
+        doc = html.fromstring(self.client.get(new).content.decode())
+        self.assertEqual(doc.xpath("//title/text()"), ["SEO заголовок осмотра"])
+        self.assertEqual(doc.xpath("//meta[@name='description']/@content"), ["Редакторское описание проверки."])
+        self.assertEqual(doc.xpath("//meta[@property='og:image:alt']/@content"), ["Обложка проверки"])
+        self.assertEqual(doc.xpath("//link[@rel='canonical']/@href"), [settings.SEO_ORIGIN + new])
+        self.assertEqual(self.client.get(old).headers["Location"], new)
+        self.assertIn(new, published())
+        self.assertNotIn(old, published())
+        self.assertEqual(self.client.get("/test-only-123456.txt").content, b"test-only-123456\n")
+        page.refresh_from_db()
+        page.unpublish()
+        self.assertNotIn(new, published())
+        self.assertEqual(self.client.get(new).status_code, 404)
+
+    def test_routing_parents_gain_their_first_layout_on_import(self):
+        mini = SitePage.objects.get(source_path="/avto-iz-korei/mini/")
+        jetta = SitePage.objects.get(source_path="/avto-iz-kitaya/jetta/")
+        jetta_hash, jetta_keys = jetta.source_layout_hash, jetta.source_section_keys
+        for page in (mini, jetta):
+            page.kind, page.body, page.source_section_keys = "routing", [], []
+            page.source_layout_hash = ""
+            page.save_revision().publish()
+
+        # A previous import already promoted Jetta and recorded its keys with an empty body.
+        jetta.refresh_from_db()
+        jetta.kind, jetta.source_layout_hash, jetta.source_section_keys = "brand", jetta_hash, jetta_keys
+        jetta.save_revision().publish()
+        call_command("sync_site", stdout=StringIO())
+        for page in (mini, jetta):
+            page.refresh_from_db()
+            self.assertEqual(page.kind, "brand")
+            self.assertTrue(page.body)
+            self.assertEqual([block.value["key"] for block in page.body], page.source_section_keys)
+
+        mini.body = []
+        mini.save_revision().publish()
+        call_command("sync_site", stdout=StringIO())
+        mini.refresh_from_db()
+        self.assertFalse(mini.body)
 
     def test_publish_draft_and_resynchronise(self):
         page = SitePage.objects.get(source_path="/uslugi/")
@@ -108,7 +203,7 @@ class SiteTests(TestCase):
             return section
 
         first_page = listing("/catalog/")
-        self.assertFalse(first_page.xpath("//*[@id='podbor']"))
+        self.assertFalse(first_page.getroottree().xpath("//*[@id='podbor' and not(@hidden)]"))
         last_url = first_page.xpath(".//nav[@aria-label='Страницы каталога']/a[last()]/@href")[0]
         last_page = listing(last_url)
         quiz_after_results = "following-sibling::*[1][self::section and @id='podbor']//form[@data-server-lead]"
@@ -152,8 +247,8 @@ class SiteTests(TestCase):
                 self.assertIsNotNone(results.get_element_by_id("catalog-results", None))
 
     def test_ranked_choices_cover_the_whole_market_and_use_published_stock(self):
-        available = CarLot.objects.filter(available=True, source_present=True, parent__live=True,
-                                          parent__source_present=True).exclude(source="model-offers")
+        from backend.catalog.listing import catalog_lots
+        available = catalog_lots()
         def options(path, field):
             doc = html.fromstring(self.client.get(path).content.decode())
             return doc.xpath(f"//select[@data-filter='{field}']/option[@value!='']")
@@ -170,7 +265,8 @@ class SiteTests(TestCase):
         japan = available.filter(country="japan")
         sibling_counts = {o.get("value"): int(o.get("data-count")) for o in options("/avto-iz-yaponii/daihatsu/", "brand")}
         self.assertEqual(sibling_counts["toyota"], japan.filter(brand="toyota").count())
-        lot = japan.filter(brand="toyota", model="prius").first()
+        snapshot_prius = japan.filter(brand="toyota", model="prius").exclude(source="model-offers")
+        lot = snapshot_prius.first()
         lot.available = False
         lot.save(update_fields=["available"])
         expected_prius = japan.filter(brand="toyota", model="prius").count()
@@ -179,9 +275,18 @@ class SiteTests(TestCase):
         self.assertEqual(int(prius.get("data-count")), expected_prius)
         home = html.fromstring(self.client.get("/").content.decode())
         index = json.loads(home.xpath("//script[@data-quiz-index]/text()")[0])
-        self.assertEqual(sum(1 for c in index if (c["country"], c["brand"], c["model"]) == ("japan", "toyota", "prius")), expected_prius)
+        self.assertEqual(sum(1 for c in index if (c["country"], c["brand"], c["model"]) == ("japan", "toyota", "prius")), snapshot_prius.count())
 
     def test_catalog_pagination_and_feed(self):
+        from backend.office import lot_documents
+        snapshot = CarLot.objects.filter(source="snapshot",source_present=True).first()
+        with TemporaryDirectory() as media, patch.dict("os.environ", CAPTURE_RELEASE_LOTS=media):
+            lot_documents.retain([{"url":snapshot.source_path}])
+            saved = lot_documents.read(snapshot.pk)
+            self.assertTrue(saved.xpath("//h1"))
+            archived_photos = saved.xpath("//main//img[starts-with(@src,'/auction-media/release/')]/@src")
+            self.assertTrue(archived_photos)
+            self.assertGreater((Path(media) / archived_photos[0].removeprefix("/auction-media/")).stat().st_size,0)
         def cards(path):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
@@ -221,4 +326,32 @@ class SiteTests(TestCase):
         self.assertEqual(lot.price, 4100000)
         self.assertTrue(ImportRun.objects.latest("pk").error)
         import_rows("test-feed", [{**row, "available": False}])
-        self.assertEqual(self.client.get(parent.source_path + "import-001/").status_code, 404)
+        archived_path = parent.source_path + "import-001/"
+        with override_settings(SITE_INDEXABLE=True):
+            archived = self.client.get(archived_path)
+            self.assertEqual(archived.status_code, 302)
+            self.assertIn("noindex", archived.headers["X-Robots-Tag"])
+            self.assertTrue(archived["Location"].startswith(parent.source_path))
+            self.assertNotContains(self.client.get("/sitemap.xml"), settings.SEO_ORIGIN + archived_path)
+        self.assertNotIn("import-001", cards("/catalog/?price-min=4200000&price-max=4200000"))
+        import_rows("test-feed", [{**row,"external_id":"new-prius"}])
+        redirect = self.client.get(archived_path + "?utm_source=old")
+        self.assertEqual((redirect.status_code, redirect["Location"]), (302, parent.source_path+"new-prius/?utm_source=old"))
+        import_rows("test-feed", [row])
+        self.assertEqual(self.client.get(archived_path).status_code, 200)
+
+    def test_expired_supplier_offer_redirects_to_model_and_can_return(self):
+        from time import time
+
+        parent = SitePage.objects.get(source_path="/avto-iz-yaponii/toyota/raize/")
+        parent.lots.update(available=False)
+        lot = CarLot.objects.create(parent=parent, source="model-offers", external_id="lot-789",
+                                    slug="lot-789", name="Toyota Raize", country="japan", brand="toyota", model="raize",
+                                    attributes={"expiresAt": int(time()*1000)-1000})
+        path = parent.source_path + lot.slug + "/"
+        redirect = self.client.head(path)
+        self.assertEqual((redirect.status_code, redirect["Location"]), (302, parent.source_path))
+        self.assertIn("no-store", redirect["Cache-Control"])
+        lot.attributes = {"expiresAt": int(time()*1000)+120000}
+        lot.save(update_fields=["attributes"])
+        self.assertContains(self.client.get(path, headers={"Accept": CONTENT_TYPE}), "Toyota Raize")

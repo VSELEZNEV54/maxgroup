@@ -1,0 +1,76 @@
+:root {
+  --w-font-sans: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --w-color-primary-hue: 213;
+  --w-color-primary-saturation: 69%;
+  --w-color-primary-lightness: 15%;
+  --w-color-secondary-hue: 226;
+  --w-color-secondary-saturation: 64%;
+  --w-color-secondary-lightness: 38%;
+  --w-color-focus: #5078d9;
+  --office-action: linear-gradient(152deg, #0c2442, #23409e);
+}
+
+:root, .w-theme-light, .w-theme-system, .w-theme-dark {
+  --w-color-surface-menus: var(--w-color-surface-page);
+  --w-color-surface-menu-item-active: var(--w-color-surface-header);
+  --w-color-text-label-menus-default: var(--w-color-text-label);
+  --w-color-text-label-menus-active: var(--w-color-text-link-default);
+  --w-color-surface-button-default: #23409e;
+  --w-color-surface-button-hover: #192e73;
+  --w-color-text-button: #fff;
+}
+
+.office-wordmark {
+  box-sizing: content-box;
+  display: block;
+  width: min(128px, 70%);
+  height: auto;
+  margin: auto;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.sidebar--slim .sidebar-custom-branding { padding: 8px 0; }
+.sidebar--slim .office-wordmark { width: 35px; padding: 5px; border-radius: 4px; }
+.sidebar-custom-branding:focus-visible { outline-offset: -3px; }
+.sidebar__inner { border-inline-end: 1px solid var(--w-color-border-furniture); }
+.sidebar-menu-item { margin-inline: 6px; border-radius: 22px; }
+.sidebar-menu-item__link { border-radius: inherit; }
+.sidebar-menu-item__link:is(:hover, :focus), .sidebar-sub-menu-item--open > a { text-shadow: none; }
+.sidebar-menu-item--active {
+  border-inline-start-color: transparent;
+  background: var(--office-action);
+  text-shadow: none;
+}
+.sidebar-menu-item--active > :is(a, button) { color: #fff; }
+.sidebar-menu-item--active > :is(a, button):is(:hover, :focus) { color: #fff; background: #192e73; }
+
+.button:not(.button-small), .w-dialog .button { border-radius: 99px; }
+.button.button-primary { background-image: var(--office-action); }
+.button.button-primary:hover { background-image: none; }
+.button.button-primary[disabled] { background-image: none; }
+body.login {
+  background: var(--w-color-surface-field-inactive);
+}
+.login .content-wrapper {
+  border: 1px solid var(--w-color-border-furniture);
+  box-shadow: none;
+  margin-bottom: 0;
+  border-radius: 18px;
+}
+.login .content-wrapper::before {
+  content: '';
+  display: block;
+  width: 114px;
+  height: 42px;
+  margin: 0 0 2rem;
+  background: #fff url('/assets/img/brand/logo.svg') center / 100px auto no-repeat;
+  border-radius: 6px;
+}
+.login h1 { text-align: start; font-weight: 600; letter-spacing: -.035em; }
+.login .w-field__label, .login .button { font-weight: 550; }
+.login .login-logo { display: none; }
+@media (forced-colors: active) {
+  .sidebar-menu-item--active, .button.button-primary { background-image: none; }
+}

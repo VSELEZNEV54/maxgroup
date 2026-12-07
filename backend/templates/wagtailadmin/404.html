@@ -1,0 +1,10 @@
+{% extends "wagtailadmin/admin_base.html" %}
+{% block titletag %}Страница не найдена{% endblock %}
+{% block bodyclass %}login{% endblock %}
+{% block furniture %}
+    <main class="content-wrapper" id="main">
+        <h1>Страница не найдена</h1>
+        <p>Проверьте адрес или выберите нужный раздел в админке.</p>
+        <a class="button button-primary" href="{% url 'wagtailadmin_home' %}">Перейти в админку</a>
+    </main>
+{% endblock %}

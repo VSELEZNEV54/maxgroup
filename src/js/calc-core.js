@@ -273,6 +273,7 @@
       costs: {
         japan: {
           fixed: (ab.japan && ab.japan.amount) || (site.japan && site.japan.fixedExpensesJpy) || 0,
+          freightJpy: raw.costs.japan.freightShareOfCAndFAssumedJpy || 0,
           sanFixed: jpSan.amount,
           sanFreightUsd: jpSan.freightUsd
         },
@@ -283,7 +284,8 @@
         china: { fixed: (ab.china && ab.china.amount) || (site.china && site.china.fixedExpensesCny) || 0 },
         vladivostok: def.vladivostokRub !== undefined ? def.vladivostokRub : site.vladivostokRub,
         logistics: def.localLogisticsRub !== undefined ? def.localLogisticsRub : site.localLogisticsRub,
-        commission: pairs(tiers, 'maxCarPriceRub', 'commissionRub')
+        commission: pairs(tiers, 'maxCarPriceRub', 'commissionRub'),
+        commissionStep: def.commissionPriceStepRub || 1
       },
       limits: {
         japan: {
@@ -395,6 +397,12 @@
       if (max === null || max === undefined || value <= max + (tol || 0)) return i;
     }
     return list.length - 1;
+  }
+
+  function commissionForPurchase(carRub, rules) {
+    var step = rules.costs.commissionStep || 1;
+    var tiers = rules.costs.commission;
+    return tiers[bracket(tiers, Math.floor(carRub / step) * step, 0)][1];
   }
 
   function yearKey(byYear, year) {
@@ -592,9 +600,11 @@
     var vladivostokRub = input.vladivostok !== undefined ? toNum(input.vladivostok) : R.costs.vladivostok;
     var logisticsRub = input.logistics !== undefined ? toNum(input.logistics) : R.costs.logistics;
     var tiers = R.costs.commission;
+    var commissionLimit = tiers[tiers.length - 1][0];
+    var commissionEstimate = input.commission === undefined && commissionLimit != null && carRub > commissionLimit;
     var commissionRub = input.commission !== undefined
       ? Math.max(tiers[0][1], toNum(input.commission))
-      : tiers[bracket(tiers, carRub, 0)][1];
+      : commissionForPurchase(carRub, R);
 
     // 10. доставка по России
     var delivery = { rub: 0, city: '', name: 'Владивосток', acc: '', days: null, estimated: false, body: body };
@@ -646,7 +656,9 @@
     var rows3 = [
       { id: 'vladivostok', label: country === 'china' ? 'Оформление в России' : 'Оформление во Владивостоке', rub: vladivostokRub, note: 'склад временного хранения, лаборатория, СБКТС и ЭПТС, ориентир' },
       { id: 'logistics', label: 'Логистика на месте', rub: logisticsRub, note: country === 'china' ? 'доставка из Уссурийска во Владивосток' : 'фотоопись, перегон со склада в лабораторию и на стоянку, трекер' },
-      { id: 'commission', label: 'Комиссия компании', rub: commissionRub, note: 'по цене автомобиля в стране покупки, минимум ' + rub(tiers[0][1]) }
+      { id: 'commission', label: 'Комиссия компании', rub: commissionRub, note: commissionEstimate
+        ? 'ориентир, точную комиссию уточнит менеджер'
+        : 'по цене автомобиля в стране покупки, минимум ' + rub(tiers[0][1]) }
     ];
 
     var rows4 = [];
@@ -671,6 +683,9 @@
     // --- предупреждения -------------------------------------------------------------------
     function warn(code, level, text) {
       warnings.push({ code: code, level: level, text: text });
+    }
+    if (commissionEstimate) {
+      warn('commission-estimate', 'warn', 'Для авто дороже ' + rub(commissionLimit) + ' в итог заложена предварительная комиссия ' + rub(commissionRub) + '. Точную сумму уточнит менеджер.');
     }
     var i;
     if (sanctioned && country === 'japan' && (cost.sanFixed || cost.sanFreightUsd)) {
@@ -780,6 +795,7 @@
   return {
     calc: calc,
     compactRules: compactRules,
+    commissionForPurchase: commissionForPurchase,
     ageInfo: ageInfo,
     convertPrice: convertPrice,
     fuelOf: fuelOf,

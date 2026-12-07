@@ -109,6 +109,7 @@ function carPage(ctx, car) {
     ['Страна покупки', `<a class="link" href="${u(R.country(cn.slug))}">${esc(cn.name)}</a>${car.city ? `, ${esc(car.city)}` : ''}`],
   ];
   const photos = car.photos;
+  const sheetAlt = `Аукционный лист: ${car.titleYear}`;
   const sim = similar(ctx, car);
   const destinations = ctx.cities.filter((city) => Number.isFinite(city.truck?.[car.truckClass]));
   const cities = destinations.slice(0, 8);
@@ -144,7 +145,7 @@ function carPage(ctx, car) {
     <section class="section section--sm" style="padding-top:clamp(16px,2vw,28px)">
       <div class="container">
         <div class="carpage">
-          <div class="gallery" data-gallery>
+          <div class="gallery" id="vehicle-gallery" data-gallery>
             ${photos[0]
               ? html`<a class="gallery__main" href="${a(photos[0])}" data-gallery-item data-alt="${esc(car.titleYear)}, фото 1">
               ${img({ src: photos[0], alt: `${car.titleYear} ${cn.from}, фото 1`, priority: true, sizes: '(max-width: 1000px) 100vw, 58vw' })}
@@ -157,6 +158,8 @@ function carPage(ctx, car) {
               ${photos.slice(6).map((p, i) => `<a href="${a(p)}" data-gallery-item data-alt="${esc(car.titleYear)}, фото ${i + 7}" hidden></a>`)}
             </div>`
               : ''}
+            ${car.auctionSheet ? html`<a class="gallery__document" href="${a(car.auctionSheet)}" data-gallery-item
+              data-alt="${esc(sheetAlt)}" data-gallery-caption="Аукционный лист">${icon('doc')} Аукционный лист</a>` : ''}
           </div>
 
           <aside class="buybox">
@@ -166,6 +169,15 @@ function carPage(ctx, car) {
               <div class="buybox__price">
                 <div class="buybox__price-value">${car.priceIsPartial ? '<small>от</small> ' : ''}${price(car.priceRub)}</div>
                 <p class="buybox__price-note">${esc(car.priceLabelFull)}${car.priceInCountry?.amount ? ` · ${esc(lcFirst(car.priceInCountry.label))}: ${num(car.priceInCountry.amount)} ${esc(CUR[car.priceInCountry.currency] || car.priceInCountry.currency)}` : ''}</p>
+                <div class="buybox__estimate" data-active-price-offer>
+                  ${icon('doc-check')}
+                  <div>
+                    <p><strong>Цена без скрытых платежей</strong></p>
+                    <p>${typo(car.priceIsPartial
+                      ? 'Утилизационный сбор рассчитаем по документам автомобиля и включим в полную смету. Согласуем её до покупки.'
+                      : 'Согласуем смету до покупки. Цена авто, доставка до Владивостока, таможня, оформление и наша комиссия — отдельными строками.')}</p>
+                  </div>
+                </div>
                 ${car.priceBreakdown?.length
                   ? html`<details class="breakdown-box" open>
                   <summary>Из чего складывается цена ${icon('chevron')}</summary>
@@ -178,7 +190,7 @@ function carPage(ctx, car) {
                   : ''}
                 ${feeDoubt ? `<div class="buybox__flag">${note(typo(feeDoubt))}</div>` : ''}
                 ${car.priceNotice ? `<p class="breakdown__note">${typo(esc(car.priceNotice))}</p>` : ''}
-                <p class="breakdown__note">${car.priceIsPartial ? 'Утилизационный сбор для этого автомобиля считается по мощности из документов. Менеджер пришлет точную сумму. ' : ''}Расчет предварительный: итог зависит от курса валют на день оплаты и результата торгов. Доставка в ваш город считается отдельно.</p>
+                <p class="breakdown__note">Расчет предварительный: итог зависит от курса валют на день оплаты и результата торгов. Доставка в ваш город считается отдельно.</p>
               </div>
               <div class="buybox__actions">
                 ${cta('Заказать такой автомобиль')}
@@ -199,14 +211,14 @@ function carPage(ctx, car) {
     <section class="section section--white">
       <div class="container">
         <div class="split split--even">
-          <div${reveal()} data-gallery>
+          <div${reveal()}>
             ${label('Характеристики')}
             <h2 class="u-mt-5">${duo(`${car.brand} ${car.model} ${car.year || ''}`.trim(), 'в деталях')}</h2>
             <p class="lead u-mt-5">${typo(`${car.titleYear} ${cn.from}${car.mileageKm ? ` с пробегом ${num(car.mileageKm)} км` : ''}. Перед покупкой проверяем состояние и документы и согласуем ${car.country === 'japan' ? 'ставку' : 'цену покупки'} с вами.`)}</p>
             ${car.options?.length ? `<h3 class="h4" style="margin:32px 0 14px">Комплектация и опции</h3><ul class="options">${car.options.slice(0, 28).map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
             ${car.auctionSheet
               ? html`<h3 class="h4" style="margin:32px 0 14px">Аукционный лист</h3>
-            <a class="sheet" href="${a(car.auctionSheet)}" data-gallery-item data-alt="Аукционный лист: ${esc(car.titleYear)}">
+            <a class="sheet" href="${a(car.auctionSheet)}" data-gallery-item data-gallery-ref="vehicle-gallery" data-alt="${esc(sheetAlt)}">
               ${img({ src: car.auctionSheet, alt: `Аукционный лист ${car.titleYear}${car.auctionGrade ? `, оценка ${car.auctionGrade}` : ''}`, sizes: '(max-width: 900px) 100vw, 40vw' })}
               <span class="sheet__cap">${icon('search')} Открыть лист${car.auctionGrade ? ` · оценка ${esc(car.auctionGrade)}` : ''}</span>
             </a>

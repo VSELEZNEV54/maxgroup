@@ -50,6 +50,8 @@ export function offerVehicle(entry, offer) {
     drive: offer.drive, transmission: offer.transmission, isLowPower: false,
     priceRub: offer.price, priceLabel: offer.price ? offer.priceLabel : '', priceNotice: offer.priceNotice,
     priceIsPartial: Boolean(offer.price && (offer.priceKind === 'known_part' || /часть стоимости/i.test(offer.priceLabel))),
+    priceInCountry: offer.priceInCountry, calculator: offer.calculator, offerPhoto: offer.photo,
+    fallbackPhoto: entry.photo?.src,
     photos: [],
   };
 }
@@ -77,6 +79,24 @@ function queryFor(entry) {
 
 const normalizeName = (name) => String(name || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+function purchaseData(listing, specs, pricing) {
+  if (!Number.isFinite(listing.price) || listing.price <= 0 || !listing.currency) return {};
+  const basis = listing.price_basis || pricing?.purchase_price_basis || 'vehicle';
+  const type = specs?.powertrain_type;
+  const fuel = (specs?.combustion_engine_role === 'generator_only' && 'series')
+    || ({ ice: 'ice', mild_hybrid: 'mild', parallel_hybrid: 'parallel', series_hybrid: 'series', electric: 'ev', ev: 'ev' })[type]
+    || (/бензин|дизель|gasoline|diesel|lpg/i.test(specs?.fuel_type || '') ? 'ice' : '');
+  return {
+    priceInCountry: { amount: listing.price, currency: listing.currency, basis, label: basis === 'fob' ? 'Цена объявления FOB' : 'Цена покупки' },
+    calculator: {
+      price: listing.price, currency: listing.currency, year: listing.year, month: listing.month,
+      fuel, hybrid: /hybrid|гибрид|phev|hev/i.test([type, specs?.fuel_type].join(' ')),
+      cc: specs?.engine_displacement_cc, hp: specs?.combustion_engine_power_hp ?? specs?.engine_power_hp,
+      e30: specs?.max_30_min_power_kw,
+    },
+  };
+}
+
 function compactOffer(car, query) {
   const { listing, identity, specs, media } = car;
   if (car.source?.country !== query.country || listing?.sell_status !== 'active' || !Number.isSafeInteger(car.id) || car.id <= 0) return null;
@@ -89,6 +109,7 @@ function compactOffer(car, query) {
   const p = car.pricing?.presentation;
   return {
     id: car.id, title: identity.title, trim: identity.trim || '', year: listing.year, km: listing.mileage_km,
+    ...purchaseData(listing, specs, car.pricing),
     generation: typeof identity.generation === 'string' ? identity.generation : undefined,
     grade: car.auction?.grade ?? car.vehicle_history?.vehicle?.find((row) => row.label === 'Аукционная оценка')?.value,
     fuel: specs?.fuel_type || '', photo: media.main_photo,

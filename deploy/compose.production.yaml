@@ -1,0 +1,33 @@
+x-app-image: &app ${MAXGROUP_APP_IMAGE:?Требуется образ Django}
+x-next-image: &next ${MAXGROUP_NEXT_IMAGE:?Требуется образ Next.js}
+
+services:
+  db:
+    restart: unless-stopped
+  broker:
+    restart: unless-stopped
+  cache:
+    restart: unless-stopped
+  setup:
+    image: *app
+    build: !reset null
+  web:
+    image: *app
+    build: !reset null
+  worker-crm:
+    image: *app
+    build: !reset null
+  worker-import:
+    image: *app
+    build: !reset null
+  beat:
+    image: *app
+    build: !reset null
+  frontend:
+    image: *next
+    build: !reset null
+  office-worker:
+    image: *next
+  nginx:
+    image: ${MAXGROUP_NGINX_IMAGE:?Требуется образ Nginx}
+    build: !reset null

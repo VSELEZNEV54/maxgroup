@@ -33,17 +33,56 @@ export interface Pagination {
   pages: { label: string; url: string | null; current: boolean }[];
 }
 
+export interface Vehicle {
+  type: 'vehicle';
+  title: string;
+  archived: boolean;
+  description: string;
+  year: number | null;
+  mileage: number | null;
+  offerId: number | null;
+  checkedAt: string | null;
+  photos: string[];
+  cover: Picture | null;
+  fallbackPhoto: string | null;
+  auctionSheet: string | null;
+  engine: string;
+  modelUrl: string;
+  manager: { name: string; role: string; portrait: string | null; phone: string; phoneUrl: string; department: string } | null;
+  price: string;
+  amount: number | null;
+  priceLabel: string;
+  priceNote: string;
+  partial: boolean;
+  specs: { label: string; value: string }[];
+  badges: { label: string; style: 'accent' | 'ok' | 'line' }[];
+  breakdown: { key: string; name: string; rub: number | null; note?: string }[];
+}
+
+export interface VisitorOffersSettings {
+  quizUrl: string;
+  contactUrl: string;
+  carPhoto: string;
+  phone: { label: string; tel: string; department: string };
+  manager: { name: string; photo: string };
+  messengers: {
+    id: 'max' | 'whatsapp' | 'telegram';
+    name: string;
+    url: string;
+    glyph: string;
+  }[];
+}
+
 export type ContentBlock =
-  | Markup | ListingCard | Pagination
+  | Markup | ListingCard | Pagination | Vehicle
+  | { type: 'visitorOffers'; settings: VisitorOffersSettings }
   | { type: 'literal'; text: string }
   | { type: 'group'; tag: string; attrs: Attributes; blocks: ContentBlock[] }
   | { type: 'main'; attrs: Attributes; blocks: ContentBlock[] }
   | { type: 'heading'; title: string }
   | { type: 'text'; heading: string; richText: string; image: Picture | null }
   | { type: 'link'; label: string; url: string }
-  | { type: 'video'; title: string; url: string; poster: Picture | null }
-  | { type: 'vehicle'; title: string; price: string; priceLabel: string; description: string;
-      year: number | null; mileage: number | null; photos: string[]; cover: Picture | null };
+  | { type: 'video'; title: string; url: string; poster: Picture | null };
 
 export interface PageContent {
   version: 1;

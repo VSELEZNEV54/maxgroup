@@ -1,7 +1,9 @@
-import { createElement, Fragment } from 'react';
+import { createElement } from 'react';
 import type { ContentBlock, Picture } from '../lib/content';
 import { CatalogCard, CatalogPagination } from './Catalog';
 import { markupElement, reactAttributes } from './markup';
+import { VisitorOffers } from './VisitorOffers';
+import { VehicleDetail } from './VehicleDetail';
 
 function CmsImage({ image, lazy = false }: { image: Picture; lazy?: boolean }) {
   return <img src={image.url} alt={image.alt} width={image.width} height={image.height}
@@ -13,6 +15,8 @@ export function ContentBlocks({ blocks }: { blocks: ContentBlock[] }) {
     switch (block.type) {
       case 'markup':
         return markupElement(block, index);
+      case 'visitorOffers':
+        return <VisitorOffers key={index} settings={block.settings} />;
       case 'literal':
         return block.text;
       case 'group':
@@ -43,20 +47,7 @@ export function ContentBlocks({ blocks }: { blocks: ContentBlock[] }) {
           <figcaption>{block.title}</figcaption>
         </figure></section>;
       case 'vehicle':
-        return <section key={index} className="section"><div className="container carpage">
-          <div className="gallery" data-gallery="">
-            {block.cover ? <CmsImage image={block.cover} /> : block.photos.map((url, i) =>
-              <a key={i} href={url} data-gallery-item=""><img src={url} alt={block.title}
-                loading={i === 0 ? undefined : 'lazy'} /></a>)}
-          </div>
-          <div><h1>{block.title}</h1><p className="h3">{block.price}</p><p>{block.priceLabel}</p>
-            <p>{block.year && block.year + ' г.'}{block.mileage != null && ' · ' + block.mileage + ' км'}</p>
-            {block.description && <div className="prose">{block.description.split(/\n\s*\n/).map((text, i) =>
-              <p key={i}>{text.split('\n').map((line, j) => <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>)}</p>)}</div>}
-            <button type="button" className="btn btn--primary" data-modal="request"
-              data-modal-subject={'Заявка на ' + block.title} data-modal-car={block.title}>Оставить заявку</button>
-          </div>
-        </div></section>;
+        return <VehicleDetail key={index} car={block} />;
     }
   });
 }

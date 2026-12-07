@@ -91,11 +91,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 1.4s var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.blog-lead:hover .blog-lead__media img {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .blog-lead:hover .blog-lead__media img { transform: scale(1.025); }
 }
 
 .blog-lead__body {
@@ -134,7 +134,7 @@
 
 .blog-lead:hover .blog-lead__arrow {
   transform: rotate(-45deg);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -463,7 +463,7 @@
 .article-progress i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-fill);
   transform: scaleX(0);
   transform-origin: 0 50%;
 }

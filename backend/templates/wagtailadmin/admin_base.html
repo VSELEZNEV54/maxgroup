@@ -1,0 +1,9 @@
+{% extends "wagtailadmin/admin_base.html" %}
+{% load wagtailadmin_tags %}
+{% block branding_title %}Макс Групп{% endblock %}
+{% block branding_favicon %}<link rel="icon" href="/assets/img/brand/favicon-48.png" sizes="48x48">{% endblock %}
+{% block css %}
+    {{ block.super }}
+    <link rel="stylesheet" href="/assets/fonts/fonts.css">
+    <link rel="stylesheet" href="{% versioned_static 'office/brand.css' %}">
+{% endblock %}

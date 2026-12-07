@@ -28,18 +28,26 @@ def edit_snapshot_detail(main, lot):
         paragraph = etree.Element("p", {"class": "prose"})
         paragraph.text = lot.description
         first(box, ".//h1").addnext(paragraph)
-    if lot.editor_price is None:
+    if lot.editor_price is None and lot.rule_price is None:
         return
     replace_content(first(box, ".//*[@class='buybox__price-value']"), lot.price_text)
     # A manual total does not have a supplier itemisation.
     for detail in box.xpath(".//details[@class='breakdown-box']"):
-        detail.getparent().remove(detail)
+        if lot.editor_price is not None:
+            detail.getparent().remove(detail)
+            continue
+        lines = detail.xpath(".//dl/div")
+        for node, part in zip(lines, lot.price_breakdown):
+            replace_content(node.find("dt"), part["name"])
+            replace_content(node.find("dd"), f"{part['rub']:,} ₽".replace(",", " "))
+        if lines:
+            replace_content(lines[-1].find("dd"), lot.price_text)
     sticky = first(main, ".//*[@class='buybar__price']")
     if sticky is not None:
         sticky.text = lot.price_text
     def total(fee_text):
         fee = int(re.sub(r"[^0-9]", "", fee_text) or "0")
-        return f"{lot.editor_price + fee:,}".replace(",", " ") + " ₽"
+        return f"{lot.display_price + fee:,}".replace(",", " ") + " ₽"
     for option in main.xpath(".//option[@data-fee and @data-total]"):
         option.set("data-total", total(option.get("data-fee")))
     for cell in main.xpath(".//*[@id='modal-car-delivery']//dl/div[1]/dd | .//*[@data-delivery-total]"):

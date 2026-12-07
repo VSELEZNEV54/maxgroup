@@ -19,12 +19,14 @@ function hero() {
         <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-src="${a('video/hero-main-video.mp4')}" data-src-mobile="${a('video/hero-main-video-mobile.mp4')}"></video>
       </div>
       <div class="container hero__inner">
-        <div class="hero__meta" data-hero-in>
-          ${label('Владивосток · доставка по всей России')}
-          ${label('Полное сопровождение сделки')}
+        <div class="hero__meta">
+          <div data-hero-in>${label('Владивосток · доставка по всей России')}</div>
+          <div class="hero__meta-side">
+            <div class="hero__meta-note" data-hero-in>${label('Полное сопровождение сделки')}</div>
+          </div>
         </div>
         <div class="hero__main">
-          <h1 class="hero-title hero__title" data-hero-in style="--i:1">Авто из Японии, Кореи и&nbsp;Китая под&nbsp;заказ</h1>
+          <h1 class="hero-title hero__title">Авто из Японии, Кореи и&nbsp;Китая под&nbsp;заказ</h1>
           <div class="hero__side" data-hero-in style="--i:2">
             <p class="lead">${typo('Максимально прозрачный процесс импорта: подбираем, проверяем, покупаем и привозим автомобиль под ваш запрос и бюджет.')}</p>
             <div class="hero__actions">
@@ -43,21 +45,20 @@ function brandsStrip(ctx) {
     if (!brands.has(brand.name)) brands.set(brand.name, brand);
   }
   const names = [...new Set([...MARQUEE, ...brands.keys()])].filter((name) => brands.has(name));
-  const group = (duplicate) => html`<div class="marquee__group"${duplicate ? ' aria-hidden="true" inert' : ''}>
+  return html`<nav class="brands-strip" aria-label="Марки автомобилей"><div class="marquee">
+    <div class="marquee__track">
     ${names.map((name) => {
       const b = brands.get(name);
       const src = `assets/img/makes/${b.slug}.webp`;
       const size = imgSize(src);
       // При ширине S·√(w/h) каждый знак занимает одинаковую площадь S² с родными пропорциями.
       const widthFactor = size ? Math.sqrt(size.w / size.h).toFixed(3) : 1;
-      return html`<a class="marquee__item" href="${u(b.url)}" style="--mark-width:${widthFactor}"${duplicate ? ' tabindex="-1"' : ''}>
+      return html`<a class="marquee__item" href="${u(b.url)}" style="--mark-width:${widthFactor}">
         ${img({ src, alt: name })}
       </a>`;
     })}
-  </div>`;
-  return html`<div class="brands-strip" aria-label="Марки автомобилей"><div class="marquee">
-    <div class="marquee__track">${group(false)}${group(true)}</div>
-  </div></div>`;
+    </div>
+  </div></nav>`;
 }
 
 function countriesSection(ctx) {
@@ -91,8 +92,8 @@ function countriesSection(ctx) {
     </section>`;
 }
 
-function whySection(ctx, gradientTiles) {
-  const facts = whyFacts(ctx.site, gradientTiles);
+function whySection(ctx) {
+  const facts = whyFacts(ctx.site);
   return html`
     <section class="section section--flush-top" id="pochemu-my">
       <div class="container">
@@ -290,7 +291,7 @@ function reviewsSection(ctx) {
         ${sectionHead({
           label: 'Отзывы',
           title: duo('Нас рекомендуют', 'друзьям и коллегам'),
-          lead: 'Отзывы клиентов из 2ГИС и Яндекс Карт без правок, с фотографиями полученных автомобилей.',
+          lead: 'Отзывы клиентов из 2ГИС и Яндекс Карт с фотографиями полученных автомобилей.',
           aside: html`<div class="rating">
             <div class="rating__value">5,0</div>
             <div class="rating__meta">${stars(5)}<span>оценка в каждом из ${site.rating.count} отзывов:<br>${site.rating.twoGisCount} из 2ГИС, ${site.rating.count - site.rating.twoGisCount} с Яндекс Карт</span></div>
@@ -340,6 +341,7 @@ function videoSection(ctx) {
   const { site, source } = ctx;
   const videos = source.videos || [];
   if (!videos.length) return '';
+  const socials = ['telegram', 'youtube', 'instagram'].filter((key) => site.socials[key]?.url);
   return html`
     <section class="section section--white" id="video">
       <div class="container">
@@ -348,10 +350,6 @@ function videoSection(ctx) {
           title: duo('Смотрите наши обзоры', 'и подборки авто'),
           lead: 'Реальные цены, честные обзоры и новости авторынка в Instagram, Telegram и на YouTube.',
           aside: railNav(),
-          actions: html`
-            <a class="btn btn--ghost btn--sm" href="${esc(site.socials.telegram.url)}" target="_blank" rel="noopener">${icon('telegram')} Telegram-канал</a>
-            <a class="btn btn--ghost btn--sm" href="${esc(site.socials.youtube.url)}" target="_blank" rel="noopener">${icon('youtube')} YouTube</a>
-            <a class="btn btn--ghost btn--sm" href="${esc(site.socials.instagram.url)}" target="_blank" rel="noopener">${icon('instagram')} Instagram</a>`,
         })}
         ${rail(
           videos.map(
@@ -366,6 +364,17 @@ function videoSection(ctx) {
           ),
           { col: 'minmax(220px, 17.6%)', colMobile: 'minmax(200px, 58%)' }
         )}
+        ${socials.length ? html`
+          <nav class="video-socials" aria-label="Социальные сети Макс Групп">
+            ${socials.map((key) => {
+              const { name, url } = site.socials[key];
+              return html`
+                <a class="btn video-socials__link video-socials__link--${key}" href="${esc(url)}" target="_blank" rel="noopener">
+                  <span class="video-socials__icon">${icon(key, `social-icon--${key}`)}</span>
+                  ${esc(name)}
+                </a>`;
+            })}
+          </nav>` : ''}
       </div>
     </section>`;
 }
@@ -451,22 +460,22 @@ export function homePages(ctx) {
       faqLd(homeFaq),
       itemListLd(site, 'Автомобили под заказ', ctx.cars.slice(0, 12).map((c) => ({ url: c.url, name: c.titleYear }))),
     ].filter(Boolean),
-    render: (_ctx, page = home) =>
+    render: () =>
       [
         hero(),
         brandsStrip(ctx),
         quizSection(ctx, { subject: 'Квиз подбора (главная)', askDeliveryCity: false }),
         aboutSection(ctx),
         countriesSection(ctx),
-        whySection(ctx, page.bodyClass === 'page-home'),
+        whySection(ctx),
         catalogSection(ctx),
         miniCalcSection(ctx, { cls: 'section--white section--flush-top' }),
         stepsSection(ctx),
         casesSection(ctx),
+        videoSection(ctx),
         servicesSection(ctx),
         reviewsSection(ctx),
         deliverySection(ctx),
-        videoSection(ctx),
         blogSection(ctx),
         faqSection(ctx),
         seoSection(ctx),

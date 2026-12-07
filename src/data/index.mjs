@@ -9,6 +9,7 @@ import { site, source } from './site.mjs';
 import { countries, countryBySlug } from './countries.mjs';
 import { selections as selectionDefs } from './selections.mjs';
 import { services, serviceGroups } from './services.mjs';
+import '../js/calc-core.js';
 
 const optionalJson = (file, fallback) => (existsSync(join(ROOT, file)) ? readJson(file) : fallback);
 // пометки к автомобилям (спорная мощность и т.п.) — исходные данные заказчика не правим, см. data/car-flags.json
@@ -43,7 +44,7 @@ function truckClass(body) {
   return 'sedan';
 }
 
-function normalizeCar(raw) {
+function normalizeCar(raw, tariffs) {
   const country = COUNTRY_ALIASES[raw.country] || raw.country;
   const brandSlug = slugify(raw.brand);
   const modelSlug = slugify(raw.model);
@@ -53,7 +54,6 @@ function normalizeCar(raw) {
   const eng = flag.hidePower && raw.engine ? { ...raw.engine, powerHp: null, powerHpSource: raw.engine.powerHp || null } : raw.engine || {};
   const trim = raw.trim && raw.trim.length <= 26 && !/^\d{4}$/.test(raw.trim) ? raw.trim : null;
   const partial = Boolean(raw.priceIsPartial);
-  // расшифровка цены приходит с сайта заказчика готовой структурой — показываем как есть
   const breakdown = (raw.priceBreakdown || []).filter((r) => r.amountRub).map((r) => ({
     key: r.key,
     name: r.key === 'japan_freight' ? 'Фрахт до Владивостока' : r.label.replace(/Max Group/i, 'Макс Групп'),
@@ -62,6 +62,14 @@ function normalizeCar(raw) {
     bullets: r.bullets || [],
     original: r.amountOriginal && r.currency ? { amount: r.amountOriginal, currency: r.currency } : null,
   }));
+  let priceRub = raw.priceRub;
+  const purchase = breakdown.find((r) => r.key === 'listing');
+  const commission = breakdown.find((r) => r.key === 'service_fee');
+  if (tariffs && priceRub > 0 && purchase?.rub > 0 && commission) {
+    const repriced = globalThis.MGCalc.commissionForPurchase(purchase.rub, tariffs);
+    priceRub += repriced - commission.rub;
+    Object.assign(commission, { rub: repriced, note: 'По тарифам Макс Групп', bullets: [] });
+  }
   const customsNote = breakdown.find((r) => r.key === 'customs_payments')?.note || '';
   const feeRow = breakdown.find((r) => r.key === 'recycling_fee') || null;
   const isElectric = /электро/i.test(eng.type || '');
@@ -95,6 +103,7 @@ function normalizeCar(raw) {
     powerNote: flag.note || null,
     ageYears: raw.year ? 2026 - raw.year : null,
     ageCat: ageCategory(raw, breakdown),
+    priceRub,
     priceIsPartial: partial,
     priceBreakdown: breakdown,
     // короткая подпись для карточек и полная — для страницы автомобиля
@@ -226,7 +235,8 @@ function loadPopularModels(models) {
     const brandSlug = slugify(brand.replace(/ \(Samsung\)$/, ''));
     const url = R.model(row.country, brandSlug, slugify(modelName));
     if (!photos[key]?.src || !fileExists(photos[key].src)) throw new Error(`Нет фотографии для ${row.name}`);
-    const entry = { ...row, slug, key, url, pricesUrl: R.modelPrices(url), brand, intro: intros[key], photo: photos[key], offers: offers[key], modelUrl: model?.url };
+    const entry = { ...row, slug, key, url, pricesUrl: R.modelPrices(url), brand, brandSlug, modelName,
+      intro: intros[key], photo: photos[key], offers: offers[key], modelUrl: model?.url };
     if (model) {
       (model.popularProfiles ??= []).push(entry);
       for (const car of model.cars) {
@@ -283,7 +293,9 @@ export function loadContext(build) {
   const brandMeta = optionalJson('data/brands.json', {});
   const modelMeta = optionalJson('data/models.json', {});
   const rawCars = optionalJson('data/cars.json', null) || optionalJson('data/source/cars.json', []);
-  const cars = rawCars.map((c) => normalizeCar(c)).filter((c) => countryBySlug[c.country] && c.priceRub);
+  const calc = optionalJson('data/source/calc-rules.json', null);
+  const tariffs = calc && globalThis.MGCalc.compactRules(calc);
+  const cars = rawCars.map((c) => normalizeCar(c, tariffs)).filter((c) => countryBySlug[c.country] && c.priceRub);
 
   // марки и модели — в разрезе страны (посадочные «Toyota из Японии», «BMW из Кореи»)
   const brands = [];
@@ -332,6 +344,28 @@ export function loadContext(build) {
   }
   const brandsOf = (country) => brands.filter((b) => b.country === country).sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
   const popularModels = loadPopularModels(models);
+  // Страница марки нужна и тогда, когда опубликованы только профили моделей.
+  const brandByMarket = new Map(brands.map((b) => [b.country + '/' + b.slug, b]));
+  for (const entry of popularModels) {
+    const key = entry.country + '/' + entry.brandSlug;
+    let brand = brandByMarket.get(key);
+    if (!brand) {
+      brand = { country: entry.country, slug: entry.brandSlug, name: entry.brand.replace(/ \(Samsung\)$/, ''),
+        url: R.brand(entry.country, entry.brandSlug), photo: entry.photo.src,
+        count: 0, cars: [], models: [], ...priceStats([]) };
+      brandByMarket.set(key, brand);
+      brands.push(brand);
+    }
+    (brand.profiles ||= []).push(entry);
+  }
+  for (const brand of brands) {
+    brand.modelLinks = brand.models.map(({ name, url }) => ({ name, url }));
+    for (const profile of brand.profiles || []) {
+      if (!brand.modelLinks.some((m) => m.url === profile.url)) {
+        brand.modelLinks.push({ name: profile.modelName, url: profile.url });
+      }
+    }
+  }
   const markets = readJson('data/market-brands.json').markets;
 
   const MIN_SLICE = 4; // страновой срез создается, только если в нем есть что показать
@@ -359,7 +393,6 @@ export function loadContext(build) {
   const cities = optionalJson('data/cities.json', []).map((c) => ({ ...c, url: R.city(c.slug) }));
   const posts = loadPosts();
   const faq = optionalJson('data/faq.json', []);
-  const calc = optionalJson('data/source/calc-rules.json', null);
   const content = loadContent();
 
   const carWord = (n) => `${n} ${plural(n, ['авто', 'авто', 'авто'])}`;
@@ -389,7 +422,6 @@ export function loadContext(build) {
         { title: 'По городам', items: ['novosibirsk', 'krasnoyarsk', 'irkutsk', 'ekaterinburg', 'moskva', 'sankt-peterburg']
           .map((slug) => cities.find((city) => city.slug === slug)).filter(Boolean).map((city) => ({ name: city.name, url: city.url })) },
       ] },
-      { name: 'Привезенные авто', url: R.cases },
       { name: 'Отзывы', url: R.reviews },
       { name: 'Полезное', url: R.clients, panel: 'mega-useful', groups: [{ items: [
         { name: 'Информация для клиентов', url: R.clients }, { name: 'Блог', url: R.blog },

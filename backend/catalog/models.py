@@ -40,6 +40,8 @@ class CarLot(models.Model):
     attributes = models.JSONField(default=dict, blank=True, editable=False)
     editor_name = models.CharField("Редакторский заголовок", max_length=240, blank=True)
     editor_price = models.PositiveBigIntegerField("Ручная цена, ₽", null=True, blank=True)
+    rule_price = models.PositiveBigIntegerField(null=True, editable=False)
+    rule_breakdown = models.JSONField(null=True, editable=False)
     cover = models.ForeignKey("wagtailimages.Image", on_delete=models.SET_NULL, null=True, blank=True,
                               verbose_name="Редакторская обложка", related_name="+")
     description = models.TextField("Описание редактора", blank=True)
@@ -73,14 +75,39 @@ class CarLot(models.Model):
 
     @property
     def display_price(self):
-        return self.editor_price if self.editor_price is not None else self.price
+        if self.editor_price is not None:
+            return self.editor_price
+        return self.rule_price if self.rule_price is not None else self.price
+
+    @property
+    def calculated_quote(self):
+        return self.rule_breakdown if self.editor_price is None and isinstance(self.rule_breakdown, dict) else None
+
+    @property
+    def display_partial(self):
+        quote = self.calculated_quote
+        return quote["partial"] if quote else self.partial
+
+    @property
+    def display_price_label(self):
+        if self.calculated_quote:
+            return ("Рассчитанная часть стоимости" if self.display_partial
+                    else "Предварительная цена под ключ во Владивостоке")
+        return self.price_label
+
+    @property
+    def price_breakdown(self):
+        if self.editor_price is not None:
+            return []
+        quote = self.calculated_quote
+        return quote["lines"] if quote else self.rule_breakdown or self.attributes.get("priceBreakdown", [])
 
     @property
     def price_text(self):
         if self.display_price is None:
             return "По запросу"
         value = f"{self.display_price:,}".replace(",", " ")
-        return ("от " if self.partial else "") + value + " ₽"
+        return ("от " if self.display_partial else "") + value + " ₽"
 
     def __str__(self):
         return self.title

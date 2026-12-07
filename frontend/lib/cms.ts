@@ -2,6 +2,8 @@ import { get as httpGet, type IncomingMessage } from 'node:http';
 import { get as httpsGet } from 'node:https';
 import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import type { Attributes, PageContent, PageProps } from './content';
+import {fillCalculator} from '../server/calculator-html';
+import { fillVehicleMedia } from '../server/vehicle-media';
 
 export type ContentRequest = IncomingMessage & { maxgroupShell?: { html: Attributes; body: Attributes } };
 const contentType = 'application/vnd.maxgroup.page.v1+json';
@@ -62,6 +64,8 @@ export async function loadPage(
     for await (const chunk of upstream) json += chunk;
     const content: PageContent = JSON.parse(json);
     if (content.version !== 1 || !Array.isArray(content.head) || !Array.isArray(content.body)) return error(502);
+    fillCalculator(content);
+    if (req.method === 'GET') await fillVehicleMedia(content);
     (req as ContentRequest).maxgroupShell = { html: content.htmlAttrs, body: content.bodyAttrs };
     res.statusCode = status;
     return { props: { content } };

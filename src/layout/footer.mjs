@@ -10,7 +10,8 @@ export function socialButtons(site, keys = ['telegram', 'whatsapp', 'max', 'inst
     .filter((k) => site.socials[k]?.url)
     .map((k) => {
       const s = site.socials[k];
-      return `<a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}" title="${esc(s.name)}">${icon(SOCIAL_ICON[k])}</a>`;
+      const name = SOCIAL_ICON[k];
+      return `<a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}" title="${esc(s.name)}">${icon(name, `social-icon--${name}`)}</a>`;
     })
     .join('');
 }
@@ -95,7 +96,10 @@ export function footer(ctx, page) {
             <a href="${u('/karta-sajta/')}">Карта сайта</a>
           </div>
           <div class="footer__bottom">
-            <p class="footer__note">Информация на сайте носит справочный характер и не является публичной офертой (ст. 437 ГК РФ). Итоговая стоимость автомобиля зависит от курса валют, результатов торгов и действующих таможенных ставок и уточняется у менеджера перед оформлением сделки.${site.socials.instagram ? ' Instagram принадлежит компании Meta, признанной экстремистской организацией и запрещенной в РФ.' : ''}</p>
+            <div>
+              <p class="footer__note">Информация на сайте носит справочный характер и не является публичной офертой (ст. 437 ГК РФ). Итоговая стоимость автомобиля зависит от курса валют, результатов торгов и действующих таможенных ставок и уточняется у менеджера перед оформлением сделки.</p>
+              <p class="footer__note">В России доступ к Instagram, YouTube и Telegram ограничен.${site.socials.instagram ? ' Instagram принадлежит компании Meta, признанной экстремистской организацией и запрещенной в РФ.' : ''}</p>
+            </div>
             <a id="site-credit" class="footer__credit" href="https://t.me/moon_dsgn_sales" target="_blank" rel="noopener">Создание и продвижение сайта</a>
           </div>
         </div>

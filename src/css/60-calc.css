@@ -16,7 +16,7 @@
 .calc .on-dark,
 .mcalc .on-dark {
   --c-car: #fff;
-  --c-customs: var(--accent-hover);
+  --c-customs: linear-gradient(152deg, color-mix(in srgb, var(--brand-gradient-start), white 64%), var(--accent-on-dark));
   --c-vl: rgba(255, 255, 255, 0.46);
   --c-delivery: rgba(255, 255, 255, 0.22);
 }
@@ -443,7 +443,7 @@
   max-height: calc(100vh - var(--header-h) - 24px);
   padding: clamp(20px, 2.2vw, 32px);
   border-radius: var(--r-sm);
-  background: var(--ink);
+  background: var(--brand-gradient);
   color: var(--on-dark);
   overflow-y: auto;
   scrollbar-width: none;
@@ -649,6 +649,17 @@ a.calc-chip:hover {
 .mcalc__actions {
   display: grid;
   gap: 8px;
+}
+
+.calc-res__actions .btn--primary,
+.mcalc__actions .btn--light {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.calc-res__actions .btn--primary:is(:hover, :active),
+.mcalc__actions .btn--light:is(:hover, :active) {
+  background: var(--paper-2);
 }
 
 .calc-res__foot,
@@ -902,6 +913,7 @@ a.calc-chip:hover {
 /* пока калькулятор на экране, общая нижняя пилюля сайта убирается (класс ставит js/calc.js) */
 .calc-in-view .dock {
   transform: translate(-50%, calc(100% + 32px));
+  visibility: hidden;
 }
 
 /* --- Нижняя плашка с итогом (мобильные) ------------------------------------------ */
@@ -1180,14 +1192,10 @@ a.calc-chip:hover {
   background: var(--paper);
 }
 
-/* в темной секции обе половины темные: форма на приподнятой поверхности, итог — на следующей ступени */
+/* Форма мини-калькулятора в темной секции. */
 .section--dark .mcalc__form,
 .on-dark .mcalc__form {
   background: var(--ink-2);
-}
-
-.section--dark .mcalc__result {
-  background: var(--ink-3);
 }
 
 .section--dark .mcalc__lead,
@@ -1239,7 +1247,7 @@ a.calc-chip:hover {
   min-width: 0;
   padding: clamp(20px, 2.4vw, 36px);
   border-radius: var(--r-sm);
-  background: var(--ink);
+  background: var(--brand-gradient);
   color: var(--on-dark);
 }
 
@@ -1341,7 +1349,7 @@ a.calc-chip:hover {
     color: #fff;
     box-shadow: var(--shadow-float);
     transform: translateY(calc(100% + 24px));
-    transition: transform var(--dur-slow) var(--ease-out);
+    transition: transform var(--dur-base) var(--ease-out);
   }
 
   .calc-dock.is-visible {

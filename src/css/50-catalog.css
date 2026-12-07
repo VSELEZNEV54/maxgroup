@@ -16,13 +16,19 @@
 }
 .catalog-head h1 + .lead { margin-top: var(--sp-2); }
 
-/* Фотография и заявка на посадочных страницах каталога. */
+/* Обложка и заявка на посадочных страницах каталога. */
 .page-head.catalog-landing {
   min-height: max(520px, 90svh);
   padding-top: calc(var(--header-h) + var(--sp-3));
   padding-bottom: clamp(24px, 3vw, 48px);
 }
 .catalog-landing .hero__media video { transition: none; }
+.catalog-landing .page-head__bg picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.catalog-landing .page-head__bg img { display: block; }
 .catalog-landing .page-head__bg::after {
   background: linear-gradient(180deg, rgba(10, 12, 15, .74), transparent 32%),
     linear-gradient(90deg, rgba(10, 12, 15, .82), rgba(10, 12, 15, .52) 48%, rgba(10, 12, 15, .17) 76%),
@@ -120,6 +126,42 @@
   }
   .catalog-landing__request .field__control { height: 3rem; padding: var(--sp-4) var(--sp-4) 0; }
   .catalog-landing__request .field__control::placeholder { opacity: 0; }
+}
+
+/* На телефоне обложка покрывает крошки и вводный текст до формы. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .page-head.catalog-landing {
+    display: grid;
+    grid-template: 'crumbs' min-content 'intro' auto 'request' auto / minmax(0, 1fr);
+  }
+  .catalog-landing .page-head__bg {
+    position: relative;
+    grid-row: crumbs-start / intro-end;
+    grid-column: 1;
+    min-height: clamp(420px, 118vw, 600px);
+    margin-top: calc(-1 * var(--header-h));
+    overflow: hidden;
+  }
+  .catalog-landing .page-head__bg :is(img, video) {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    object-position: center 68%;
+  }
+  .catalog-landing .page-head__bg::after {
+    background: linear-gradient(180deg, rgba(10, 12, 15, .7), rgba(10, 12, 15, .4) 20%, transparent 37%),
+      linear-gradient(to top, var(--ink), rgba(10, 12, 15, .74) 24%, rgba(10, 12, 15, .48) 50%, transparent 76%);
+  }
+  .catalog-landing .page-head__bg + .container { grid-area: crumbs; }
+  .catalog-landing > .container:last-child,
+  .catalog-landing .page-head__grid { display: contents; }
+  .catalog-landing .page-head__main {
+    grid-area: intro;
+    min-height: 0;
+    padding: var(--sp-7) var(--gutter) var(--sp-4);
+  }
+  .catalog-landing h1 { font-size: var(--fs-h1); }
+  .catalog-landing .page-head__side { grid-area: request; margin-inline: var(--gutter); }
 }
 
 /* Форма каталога */
@@ -374,7 +416,7 @@
 }
 
 .promo-tile--accent {
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .promo-tile > div {
@@ -645,6 +687,18 @@
   object-fit: cover;
 }
 
+.gallery__missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--text-2);
+}
+
+.vehicle-detail { padding-top: clamp(16px, 2vw, 28px); }
+.vehicle-detail .buybox__price-value { white-space: normal; }
+
 .gallery__zoom {
   position: absolute;
   right: 12px;
@@ -686,11 +740,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-slow) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.gallery__thumb:hover img {
-  transform: scale(1.06);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .gallery__thumb:hover img { transform: scale(1.025); }
 }
 
 .gallery__thumb span {
@@ -702,6 +756,24 @@
   color: #fff;
   font-weight: var(--w-medium);
 }
+
+.gallery__document {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding-inline: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--w-medium);
+  cursor: zoom-in;
+}
+
+.gallery__document svg { width: 18px; height: 18px; }
+.gallery__document:hover { background: var(--paper-2); }
 
 .buybox {
   display: grid;
@@ -759,6 +831,34 @@
   color: var(--text-2);
   font-size: 0.9375rem;
 }
+
+.buybox__estimate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+  padding: clamp(14px, 1.3vw, 20px);
+  border-radius: var(--r-sm);
+  background: var(--accent-fill);
+  color: var(--on-dark);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.buybox__estimate svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent-on-dark);
+}
+
+.buybox__estimate strong {
+  color: #fff;
+  font-size: var(--fs-h4);
+  line-height: 1.2;
+}
+
+.buybox__estimate p + p { margin-top: var(--sp-1); }
 
 .breakdown {
   margin-top: 20px;
@@ -1009,9 +1109,6 @@
     padding-bottom: 88px;
   }
 
-  .has-buybar .cookie {
-    bottom: 88px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -1087,11 +1184,11 @@
   max-height: 300px;
   object-fit: cover;
   object-position: top;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.sheet:hover img {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sheet:hover img { transform: scale(1.025); }
 }
 
 .sheet__cap {

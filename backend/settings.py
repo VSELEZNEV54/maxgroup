@@ -1,5 +1,9 @@
 import os
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RELEASE_DIR = Path(os.environ.get("MAXGROUP_RELEASE", BASE_DIR / "dist-backend"))
@@ -7,9 +11,31 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
 CSRF_TRUSTED_ORIGINS = list(filter(None, os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")))
-PUBLIC_ORIGIN = os.environ.get("PUBLIC_ORIGIN", "http://localhost:8000").rstrip("/")
-SEO_ORIGIN = os.environ.get("SEO_ORIGIN", "https://www.maxgroupvl.ru").rstrip("/")
+PUBLIC_ORIGIN = os.environ.get("PUBLIC_ORIGIN", "http://localhost:8000").strip().rstrip("/")
+PRODUCTION_ORIGIN = "https://www.maxgroupvl.ru"
+SEO_ORIGIN = os.environ.get("SEO_ORIGIN", PRODUCTION_ORIGIN).strip().rstrip("/")
 SITE_INDEXABLE = os.environ.get("SITE_INDEXABLE") == "1"
+if SITE_INDEXABLE:
+    origin = urlsplit(SEO_ORIGIN)
+    host = origin.hostname or ""
+    if (SEO_ORIGIN != PUBLIC_ORIGIN or SEO_ORIGIN != f"https://{host}" or
+            not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host) or
+            host.split(".")[-1] in {"example", "invalid", "localhost", "local", "test"} or
+            any(host == domain or host.endswith("." + domain) for domain in
+                ("example.com", "example.org", "example.net", "github.io")) or host not in ALLOWED_HOSTS):
+        raise ImproperlyConfigured("Для SITE_INDEXABLE=1 задайте одинаковые HTTPS-адреса PUBLIC_ORIGIN и SEO_ORIGIN и добавьте хост в DJANGO_ALLOWED_HOSTS.")
+
+SEO_VERIFICATION = {
+    "google-site-verification": os.environ.get("GOOGLE_SITE_VERIFICATION", "KoXXag8Qt49Z7atnj4z5-yi3SpUbQ0ASpvTRVbX7gSI" if SEO_ORIGIN == PRODUCTION_ORIGIN else "").strip(),
+    "yandex-verification": os.environ.get("YANDEX_SITE_VERIFICATION", "ec6bca49da755b35" if SEO_ORIGIN == PRODUCTION_ORIGIN else "").strip(),
+}
+YANDEX_METRIKA_ID = os.environ.get("YANDEX_METRIKA_ID", "113113426" if SEO_ORIGIN == PRODUCTION_ORIGIN else "").strip()
+INDEXNOW_MODE = os.environ.get("INDEXNOW_MODE", "off")
+INDEXNOW_KEY = os.environ.get("INDEXNOW_KEY", "").strip()
+if INDEXNOW_MODE not in {"off", "dry-run", "live"}:
+    raise ImproperlyConfigured("INDEXNOW_MODE: off, dry-run или live.")
+if INDEXNOW_MODE == "live" and (not SITE_INDEXABLE or not re.fullmatch(r"[a-zA-Z0-9-]{8,128}", INDEXNOW_KEY)):
+    raise ImproperlyConfigured("Для отправки IndexNow нужен открытый для индексации сайт и действующий INDEXNOW_KEY.")
 WAGTAILADMIN_BASE_URL = PUBLIC_ORIGIN
 WAGTAIL_SITE_NAME = "Макс Групп"
 ROOT_URLCONF = "backend.urls"
@@ -21,7 +47,7 @@ USE_TZ = True
 USE_I18N = True
 
 INSTALLED_APPS = [
-    "backend.website", "backend.catalog", "backend.leads",
+    "backend.website", "backend.catalog", "backend.leads", "backend.office",
     "wagtail.contrib.settings", "wagtail.contrib.redirects",
     "wagtail.embeds", "wagtail.sites", "wagtail.users", "wagtail.snippets",
     "wagtail.documents", "wagtail.images", "wagtail.search", "wagtail.admin", "wagtail",
@@ -85,9 +111,10 @@ CELERY_TASK_ROUTES = {"backend.leads.*": {"queue": "crm"}}
 CELERY_BEAT_SCHEDULE = {
     "crm-outbox": {"task": "backend.leads.tasks.dispatch_pending", "schedule": 60.0},
     "quiz-quotes": {"task": "backend.catalog.tasks.refresh_quiz_quotes", "schedule": 6 * 3600.0},
-    "inventory": {"task": "backend.catalog.tasks.refresh_configured_feed", "schedule": 900.0},
 }
-CRM_DESTINATIONS = tuple(filter(None, os.environ.get("CRM_DESTINATIONS", "amo,bitrix").split(",")))
+CRM_DESTINATIONS = tuple(dict.fromkeys(filter(None, (
+    name.strip() for name in os.environ.get("CRM_DESTINATIONS", "amo,bitrix").split(",")
+))))
 if set(CRM_DESTINATIONS) - {"amo", "bitrix"}:
     raise ValueError("Незнакомое назначение CRM")
 CRM_ENABLED = os.environ.get("CRM_ENABLED") == "1"

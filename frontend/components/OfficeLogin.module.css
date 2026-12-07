@@ -1,0 +1,126 @@
+.page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.header {
+  border-bottom: 1px solid var(--line);
+}
+
+.headerInner {
+  min-height: var(--header-h);
+  max-width: var(--container);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.headerInner img {
+  display: block;
+  width: clamp(108px, 9vw, 142px);
+  height: auto;
+}
+
+.homeLink {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.homeLink:hover { color: var(--accent); }
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-sm);
+}
+.options label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.options input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.main {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  padding: clamp(32px, 7vh, 88px) var(--gutter);
+}
+
+.card {
+  width: 100%;
+  max-width: 1180px;
+  min-height: clamp(510px, 65vh, 680px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.content {
+  align-self: center;
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: clamp(32px, 4.7vw, 76px);
+}
+
+.heading {
+  max-width: 11em;
+  margin: 0 0 clamp(26px, 3vw, 40px);
+  font-size: clamp(36px, 3.8vw, 60px);
+  line-height: 1.02;
+  font-weight: var(--w-medium);
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+}
+
+.form {
+  display: grid;
+  gap: 19px;
+}
+
+.form button {
+  margin-top: 5px;
+  width: 100%;
+}
+
+.error {
+  margin: 0;
+  color: #a12b2b;
+  font-size: var(--fs-sm);
+}
+
+.photo {
+  min-width: 0;
+  position: relative;
+  background: var(--paper);
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 49% 58%;
+}
+
+@media (max-width: 720px) {
+  .main { align-items: start; padding-block: 24px; }
+  .card { grid-template-columns: 1fr; min-height: auto; max-width: 510px; }
+  .content { padding: 32px clamp(18px, 5.6vw, 34px); }
+  .heading { margin-bottom: 26px; }
+  .photo { aspect-ratio: 2 / 1; }
+  .photo img { object-position: 50% 64%; }
+}

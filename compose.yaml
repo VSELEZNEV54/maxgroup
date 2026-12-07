@@ -1,11 +1,17 @@
 name: maxgroup-local
 
+x-office-db: &office-db
+  PGHOST: db
+  PGDATABASE: maxgroup
+  PGUSER: maxgroup
+  PGPASSWORD: ${POSTGRES_PASSWORD}
+
 x-app: &app
   image: maxgroup-app:local
   build:
     context: .
     target: app
-  env_file: .env
+  env_file: ${MAXGROUP_ENV_FILE:-.env}
   volumes:
     - uploads:/srv/media
     - static:/srv/static:ro
@@ -54,9 +60,16 @@ services:
     command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
   setup:
     <<: *app
+    environment:
+      CAPTURE_RELEASE_LOTS: /srv/auction-photos
+      RELEASE_AUTHOR: ${RELEASE_AUTHOR:-Локальная сборка}
+      RELEASE_TITLE: ${RELEASE_TITLE:-Обновление из исходников}
+      RELEASE_ID: ${RELEASE_ID:-}
+      RELEASE_COMMIT: ${RELEASE_COMMIT:-}
     volumes:
       - uploads:/srv/media
       - static:/srv/static
+      - auction-photos:/srv/auction-photos
     depends_on:
       db: {condition: service_healthy}
     command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py collectstatic --noinput --verbosity 0 && python manage.py sync_site && python manage.py prepare_roles && python manage.py local_admin"]
@@ -94,9 +107,15 @@ services:
     command: celery -A backend beat -l INFO --schedule=/tmp/celerybeat
   frontend:
     image: maxgroup-next:local
-    build: ./frontend
+    build:
+      context: ./frontend
+      additional_contexts:
+        calculator: ./src/js
     environment:
+      <<: *office-db
       CMS_ORIGIN: http://web:8000
+      CRM_ENABLED: ${CRM_ENABLED:-0}
+      CRM_DESTINATIONS: ${CRM_DESTINATIONS:-amo,bitrix}
     depends_on:
       web: {condition: service_healthy}
     healthcheck:
@@ -104,6 +123,16 @@ services:
       interval: 5s
       timeout: 4s
       retries: 20
+    restart: unless-stopped
+  office-worker:
+    image: maxgroup-next:local
+    env_file: ${MAXGROUP_ENV_FILE:-.env}
+    environment: *office-db
+    volumes:
+      - auction-photos:/srv/auction-photos
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    command: ["node", "server/worker.ts"]
     restart: unless-stopped
   nginx:
     image: maxgroup-nginx:local
@@ -113,15 +142,29 @@ services:
     ports:
       - "127.0.0.1:${SITE_PORT:-8000}:80"
     volumes:
+      - auction-photos:/srv/auction-photos:ro
       - static:/srv/static:ro
       - uploads:/srv/media:ro
     depends_on:
       frontend: {condition: service_healthy}
     restart: unless-stopped
+  indexnow:
+    image: node:24-bookworm-slim
+    profiles: [seo]
+    env_file: ${MAXGROUP_ENV_FILE:-.env}
+    volumes:
+      - ./deploy/indexnow:/opt/indexnow:ro
+      - indexnow:/state
+    depends_on:
+      nginx: {condition: service_started}
+    command: ["flock", "-n", "/state/worker.lock", "node", "/opt/indexnow/worker.ts"]
+    restart: on-failure
 
 volumes:
+  auction-photos:
   chat-models:
   postgres:
   uploads:
   static:
   broker:
+  indexnow:

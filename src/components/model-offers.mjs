@@ -14,7 +14,7 @@ export function cachedOfferPhoto(id) {
   return existsSync(file) && statSync(file).mtimeMs > Date.now() ? file : null;
 }
 
-export const stockPhoto = (car) => cachedOfferPhoto(car.id) ? u('/model-media/' + car.id + '.webp') : '';
+export const stockPhoto = (car) => cachedOfferPhoto(car.id) ? u('/model-media/' + car.id + '.webp') : car.photo || '';
 
 export function offerPhoto(entry, car, photo, priority = false) {
   const fallback = entry.photo?.src ? a(entry.photo.src) : '';

@@ -188,11 +188,16 @@ function tablesSection(ctx, c, rules, f) {
   const base = raw.utilFee.baseRateRub;
   const T = c.tables;
   const tiers = rules.costs.commission;
+  const commissionStep = rules.costs.commissionStep;
+  const [commissionLimit, estimatedCommission] = tiers.at(-1);
   const commissions = table(['Цена самого автомобиля в рублях', 'Комиссия'], tiers.map(([limit, amount], i) => {
     const previous = i ? tiers[i - 1][0] : 0;
-    const range = limit == null ? 'Свыше ' + rub(previous) : (i ? 'От ' + rub(previous + 1) + ' до ' : 'До ') + rub(limit);
+    const range = limit == null ? 'Свыше ' + rub(previous) : (i ? 'От ' + rub(previous + commissionStep) + ' до ' : 'До ') + rub(limit);
     return [range, rub(amount)];
   }), { numCols: [1] });
+  const commissionIntro = 'Ступень зависит от цены покупки автомобиля до доставки и таможенного оформления.';
+  const commissionRounding = commissionStep === 1000 ? ' Для выбора ступени цену округляем вниз до целой тысячи рублей.' : '';
+  const commissionEstimate = commissionLimit == null ? '' : ` Для авто дороже ${rub(commissionLimit)} в предварительный итог закладываем ${rub(estimatedCommission)}. Точную комиссию уточнит менеджер.`;
 
   // 1. единая ставка для авто старше 3 лет
   const used = table(
@@ -281,7 +286,7 @@ function tablesSection(ctx, c, rules, f) {
           lead: T.lead,
         })}
         <div class="calc-sheets" data-acc-group>
-          ${sheet({ id: 'komissiya', t: { title: 'Комиссия Макс Групп', text: 'Ступень зависит от цены покупки автомобиля до доставки и таможенного оформления.', source: 'Ориентиры для предварительного расчета' }, body: commissions })}
+          ${sheet({ id: 'komissiya', t: { title: 'Комиссия Макс Групп', text: commissionIntro + commissionRounding + commissionEstimate, source: 'Шкала комиссии Макс Групп' }, body: commissions })}
           ${sheet({ id: 'stavki-poshlina', t: T.used, wide: true, body: `<p class="calc-sheet__cap">Единая ставка и пример пошлины по курсу евро ${f.eur} ₽${SWIPE}</p>${used}` })}
           ${sheet({ id: 'stavki-do-3-let', t: T.fresh, body: fresh })}
           ${sheet({ id: 'stavki-utilsbor', t: T.util, wide: true, body: `<p class="calc-sheet__cap">ДВС и обычные гибриды · ${f.year} год · ₽, до 3 лет / старше 3 лет${SWIPE}</p>${util}` })}

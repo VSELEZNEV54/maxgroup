@@ -1,7 +1,7 @@
 // Квиз подбора автомобиля: 5 вопросов + контакты. Квалифицирует заявку и в конце показывает,
 // сколько подходящих автомобилей уже есть в каталоге (ссылка с фильтрами). Логика — src/js/quiz.js.
 // Страница, где стоит квиз, должна подключить scripts: ['quiz'].
-import { html, esc, typo, u, a, attrs, fileExists, img, imgSize, cardPrice, readJson } from '../lib/core.mjs';
+import { html, esc, typo, u, a, attrs, fileExists, img, imgSize, cardPrice, readJson, scriptJson } from '../lib/core.mjs';
 import { selectControl } from './select.mjs';
 import { inventoryCounts, ranked } from './catalog-filters.mjs';
 import { icon } from '../lib/icons.mjs';
@@ -61,7 +61,7 @@ export function quizSection(ctx, { country = '', brand = '', model = '', subject
   const stepCount = profile ? 5 : 6;
   const photos = profile || cars ? catalogPhotos(cars || ctx.cars, profile, stepCount) : featuredPhotos();
   const person = html`<span class="quiz__person">
-    <span class="quiz__avatar">${img({ src: manager.photo, alt: '', cls: 'sales-portrait', sizes: '(max-width: 560px) 68px, 96px' })}</span>
+    <span class="quiz__avatar">${img({ src: manager.photo, alt: '', cls: 'sales-portrait sales-portrait--headshot', sizes: '(max-width: 560px) 68px, 96px' })}</span>
     <span><span class="quiz__name">${esc(manager.name)}</span><span class="quiz__role">${typo(esc(manager.role))}. <span>${typo(esc(manager.experience))}</span></span></span>
   </span>`;
   const index = profile ? [] : ctx.cars.map((c) => ({
@@ -90,7 +90,6 @@ export function quizSection(ctx, { country = '', brand = '', model = '', subject
   const vehicleOptions = (choices, current, logos = false) => choices.map(({ value, name, count, markets }) =>
     `<option${attrs({ value, selected: value === current, label: `${name} (${count})`, 'data-count': count, 'data-markets': markets?.join(' '),
       'data-logo': logos && fileExists('assets/img/makes/' + value + '.webp') ? a('img/makes/' + value + '.webp') : null })}>${esc(name)}</option>`);
-  const scriptJson = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
   const bodies = [
     ['кроссовер', 'Кроссовер'],
     ['седан', 'Седан'],

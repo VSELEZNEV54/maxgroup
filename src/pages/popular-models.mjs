@@ -2,11 +2,12 @@ import { html, esc, u, img, typo, slugify } from '../lib/core.mjs';
 import { serviceLd, faqLd } from '../lib/seo.mjs';
 import { R } from '../routes.mjs';
 import { duo, faqList, linkBlock, more, specList } from '../components/ui.mjs';
-import { catalogLandingHead, profilePrice, profilePriceLabel } from '../components/catalog.mjs';
+import { catalogLandingHead, catalogOrderHeadline, profilePrice, profilePriceLabel } from '../components/catalog.mjs';
 import { freshUntil, offerList } from '../components/model-offers.mjs';
 import { quizSection } from '../components/quiz.mjs';
 import { filtersBar, resultsHead, includeModelProfiles } from '../components/catalog-filters.mjs';
 import { modelParts } from '../data/model-offers.mjs';
+import { modelPhoto } from '../data/catalog-photos.mjs';
 
 const howToBuy = {
   japan: 'По японскому автомобилю запросим аукционный лист или отчет продавца. Сверим обозначение кузова, оценку, пробег и замечания по салону и кузову. По этим данным можно решить, какие недостатки допустимы и какую максимальную ставку согласовать.',
@@ -46,17 +47,18 @@ function detailPage(ctx, entry, country, breadcrumbs, related) {
   const { name, url, photo } = entry;
   const intro = entry.intro.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() || entry.intro;
   const detail = entry.intro.slice(intro.length).trim();
-  const h1 = name + ' под заказ ' + country.from;
-  const description = `${h1}. Модель входит в топ-30 по заказам Макс Групп. Комплектация, ориентир цены под ключ и предложения для заказа.`;
+  const title = name + ' под заказ ' + country.from;
+  const h1 = catalogOrderHeadline(name, country.from);
+  const description = `${title}. Модель входит в топ-30 по заказам Макс Групп. Комплектация, ориентир цены под ключ и предложения для заказа.`;
   const family = ctx.models.find((m) => m.url === entry.modelUrl);
   const existing = family?.url === url ? ctx.content.models?.[`${family.country}/${family.brandSlug}/${family.slug}`] : null;
   return {
-    url, h1, type: 'model', title: h1 + ' | Макс Групп', description, breadcrumbs,
+    url, h1, type: 'model', title: title + ' | Макс Групп', description, breadcrumbs,
     priority: 0.7, headerOver: true, images: [photo.src], ogImage: photo.src, scripts: ['catalog', 'model-offers', 'quiz'],
-    jsonld: [serviceLd(ctx.site, { name: h1, description, url }), faqLd(existing?.faq || [])].filter(Boolean),
+    jsonld: [serviceLd(ctx.site, { name: title, description, url }), faqLd(existing?.faq || [])].filter(Boolean),
     render: () => html`
-      ${catalogLandingHead({ crumbs: breadcrumbs, country, photo: photo.src,
-        h1: duo(esc(name), 'под заказ ' + country.from), lead: esc(intro),
+      ${catalogLandingHead({ crumbs: breadcrumbs, country, photo: photo.src, cover: modelPhoto(url, name + ' ' + country.from),
+        h1: typo(esc(h1)), lead: esc(intro),
         requestTitle: `Подберём ${name}`,
         actions: more('О комплектации', '#o-modeli') + more('Топ-30 по заказам', R.topModels(entry.country)),
       })}
@@ -98,14 +100,15 @@ function detailPage(ctx, entry, country, breadcrumbs, related) {
 }
 
 function pricesPage(ctx, entry, country, parentCrumbs) {
-  const h1 = entry.name + ' ' + country.from + ' — автомобили и цены';
+  const title = entry.name + ' ' + country.from + ' — автомобили и цены';
+  const h1 = catalogOrderHeadline(entry.name, country.from);
   const breadcrumbs = [...parentCrumbs, { name: 'Автомобили и цены', url: entry.pricesUrl }];
   return {
     url: entry.pricesUrl, type: 'catalog', h1, breadcrumbs, noindex: true, canonical: entry.url,
-    title: h1 + ' | Макс Групп', description: 'Предложения ' + entry.name + ' ' + country.from + ' с фотографиями, пробегом и расчетом стоимости.',
+    title: title + ' | Макс Групп', description: 'Предложения ' + entry.name + ' ' + country.from + ' с фотографиями, пробегом и расчетом стоимости.',
     headerOver: true, ogImage: entry.photo.src, scripts: ['catalog', 'model-offers', 'quiz'],
-    render: () => html`${catalogLandingHead({ crumbs: breadcrumbs, country, photo: entry.photo.src,
-      h1: duo(esc(entry.name) + ' ' + country.from, 'автомобили и цены'), requestTitle: `Подберём ${entry.name}`,
+    render: () => html`${catalogLandingHead({ crumbs: breadcrumbs, country, photo: entry.photo.src, cover: modelPhoto(entry.url, entry.name + ' ' + country.from),
+      h1: typo(esc(h1)), requestTitle: `Подберём ${entry.name}`,
       lead: 'Сравните объявления по году выпуска, пробегу и стоимости.',
     })}${stockSection(ctx, entry, country, true)}`,
   };
@@ -114,8 +117,10 @@ function pricesPage(ctx, entry, country, parentCrumbs) {
 export function popularModelPages(ctx) {
   return ctx.popularModels.flatMap((entry) => {
     const country = ctx.countryBySlug[entry.country];
-    const breadcrumbs = [{ name: 'Главная', url: R.home }, { name: 'Авто ' + country.from, url: R.country(entry.country) },
-      { name: 'Топ-30 по заказам', url: R.topModels(entry.country) }, { name: entry.name, url: entry.url }];
+    const breadcrumbs = [{ name: 'Главная', url: R.home }, { name: 'Каталог', url: R.catalog },
+      { name: 'Авто ' + country.from, url: R.country(entry.country) },
+      { name: entry.brand.replace(/ \(Samsung\)$/, ''), url: R.brand(entry.country, entry.brandSlug) },
+      { name: entry.name, url: entry.url }];
     const peers = ctx.popularModels.filter((p) => p.country === entry.country);
     const i = peers.indexOf(entry);
     const neighbors = [1, 2, 3].map((offset) => peers[(i + offset) % peers.length]);

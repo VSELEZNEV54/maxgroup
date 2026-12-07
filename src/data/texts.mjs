@@ -9,13 +9,12 @@
 //    Китай — 3-4 недели до Уссурийска и около недели на оформление; оформление после прихода — 7-14 дней.
 import { R } from '../routes.mjs';
 
-export const whyFacts = (site, gradientTiles) => [
+export const whyFacts = (site) => [
   {
     value: '5,0',
     name: `оценка в каждом из ${site.rating.count} отзывов`,
     text: `${site.rating.twoGisCount} из 2ГИС и ${site.rating.count - site.rating.twoGisCount} с Яндекс Карт, у всех высшая оценка. Каждый отзыв можно открыть на площадке.`,
     link: { text: 'Смотреть отзывы', url: R.reviews },
-    variant: 'accent',
   },
   {
     value: '3',
@@ -35,7 +34,6 @@ export const whyFacts = (site, gradientTiles) => [
     name: 'платежи за рубеж',
     text: 'Платежный агент проводит оплату официально, с полным комплектом документов и без валютных рисков для вас.',
     link: { text: 'Как это работает', url: R.afterPayment },
-    variant: gradientTiles ? 'accent' : undefined,
   },
   {
     value: '2-3',
@@ -43,13 +41,12 @@ export const whyFacts = (site, gradientTiles) => [
     name: 'из Японии, по отзывам клиентов',
     text: 'В отзывах: через две недели после покупки на аукционе автомобиль был в порту Владивостока, а через три недели у клиента. Рыночный ориентир: 4-6 недель.',
     link: { text: 'Привезенные авто', url: R.cases },
-    variant: gradientTiles ? 'accent' : 'dark',
   },
   {
     value: 'Под ключ',
-    name: 'одна компания на всех этапах',
-    text: 'Подбор, торги, оплата, логистика, оформление и выдача ключей во Владивостоке или в вашем городе.',
-    link: { text: 'Как мы работаем', url: R.service('avto-pod-zakaz') },
+    name: 'смета без скрытых платежей',
+    text: 'Показываем стоимость авто, доставки, таможни и оформления, отдельно указываем нашу комиссию. Согласуем итог до покупки.',
+    link: { text: 'Посмотреть состав цены', url: R.catalog + '#smeta' },
   },
 ];
 

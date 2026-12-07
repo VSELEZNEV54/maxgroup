@@ -62,7 +62,7 @@
 }
 
 .co-ledger {
-  --ledger-line: var(--text-3);
+  --ledger-line: var(--line-2);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: clamp(40px, 5.6vw, 96px);
@@ -1124,7 +1124,7 @@ a.co-info__mid:hover {
 }
 
 .co-channel:hover .co-channel__go {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   transform: rotate(-45deg);
 }
@@ -1339,7 +1339,7 @@ a.co-info__mid:hover {
   font-weight: var(--w-medium);
   line-height: 1.25;
   letter-spacing: -0.01em;
-  transition: color var(--dur-fast) var(--ease-out), padding var(--dur-base) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .co-toc li:first-child a {
@@ -1361,7 +1361,6 @@ a.co-info__mid:hover {
 .co-toc a:hover,
 .co-toc a.is-active {
   color: var(--accent);
-  padding-left: 8px;
 }
 
 .co-toc--sm a {
@@ -1560,7 +1559,7 @@ a.co-info__mid:hover {
   gap: 16px;
   padding: 16px 0;
   border-top: 1px solid var(--line);
-  transition: padding var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .co-row:first-child {
@@ -1590,7 +1589,6 @@ a.co-info__mid:hover {
 }
 
 .co-row:hover {
-  padding-left: 10px;
   color: var(--accent);
 }
 

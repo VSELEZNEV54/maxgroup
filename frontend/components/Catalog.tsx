@@ -25,7 +25,7 @@ export function CatalogCard({ card }: { card: ListingCard }) {
 }
 
 export function CatalogPagination({ pages }: { pages: Pagination['pages'] }) {
-  return <nav className="btn-row" aria-label="Страницы каталога">
+  return <nav className="btn-row" data-catalog-pagination="" aria-label="Страницы каталога">
     {pages.map((page, i) => page.url
       ? <a key={page.url} className="btn btn--ghost" href={page.url}
           aria-current={page.current ? 'page' : undefined}>{page.label}</a>

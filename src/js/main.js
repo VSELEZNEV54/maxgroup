@@ -7,13 +7,12 @@
   var body = doc.body;
   var $ = function (sel, ctx) { return (ctx || doc).querySelector(sel); };
   var $$ = function (sel, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(sel)); };
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   var SITE = window.__SITE__ || {};
 
   /* ---------------------------------------------------------------------- шапка */
 
   var header = $('[data-header]');
-  var headerSocials = $('.header__social-menu');
   var drawer = $('[data-drawer]');
   var dock = $('[data-dock]');
   var ticking = false;
@@ -44,8 +43,16 @@
     var y = window.scrollY;
     if (header) header.classList.toggle('is-stuck', y > 24);
     var nearBottom = window.innerHeight + y > doc.documentElement.scrollHeight - 220;
-    if (dock) dock.classList.toggle('is-visible', y > window.innerHeight * 0.55 && !nearBottom && formsInView === 0);
-    if (buybar) buybar.classList.toggle('is-hidden', nearBottom || formsInView > 0);
+    if (dock) {
+      var visible = y > window.innerHeight * 0.55 && !nearBottom && formsInView === 0;
+      dock.classList.toggle('is-visible', visible);
+      dock.inert = !visible;
+    }
+    if (buybar) {
+      var hidden = nearBottom || formsInView > 0;
+      buybar.classList.toggle('is-hidden', hidden);
+      buybar.inert = hidden;
+    }
     ticking = false;
   }
 
@@ -59,19 +66,24 @@
   var megaTimer = null;
 
   function closeMega(except) {
+    clearTimeout(megaTimer);
     megaItems.forEach(function (it) {
       if (it === except) return;
-      it.classList.remove('is-open');
       var link = $('.nav__link', it);
+      var panel = $('.mega', it);
+      if (link && panel?.contains(doc.activeElement)) link.focus({ preventScroll: true });
+      if (panel) panel.inert = true;
+      it.classList.remove('is-open');
       if (link) link.setAttribute('aria-expanded', 'false');
     });
   }
 
   function openMega(item) {
     closeMega(item);
-    if (headerSocials) headerSocials.open = false;
     item.classList.add('is-open');
     var link = $('.nav__link', item);
+    var panel = $('.mega', item);
+    if (panel) panel.inert = false;
     if (link) link.setAttribute('aria-expanded', 'true');
   }
 
@@ -106,21 +118,12 @@
 
   doc.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (headerSocials?.open) {
-      headerSocials.open = false;
-      headerSocials.querySelector('summary').focus();
-      return;
-    }
-    // фокус из закрытого меню возвращается на его пункт, из шторки — на кнопку, которой ее открыли
-    var openItem = megaItems.filter(function (it) { return it.classList.contains('is-open') && it.contains(doc.activeElement); })[0];
-    if (openItem) { var link = $('.nav__link', openItem); if (link) link.focus(); }
     closeMega();
     if (drawer && drawer.classList.contains('is-open')) toggleDrawer(false, true);
   });
 
   doc.addEventListener('click', function (e) {
     if (!e.target.closest('[data-mega]')) closeMega();
-    if (headerSocials?.open && !headerSocials.contains(e.target)) headerSocials.open = false;
   });
 
   /* мобильная шторка */
@@ -133,7 +136,11 @@
     var willOpen = typeof open === 'boolean' ? open : !isOpen;
     if (willOpen === isOpen) return;
     if (willOpen) doc.getElementById('modal-chat')?.close();
+    if (!willOpen && (returnFocus || drawer.contains(doc.activeElement)) && drawerOpener?.isConnected) {
+      drawerOpener.focus({ preventScroll: true });
+    }
     drawer.classList.toggle('is-open', willOpen);
+    drawer.inert = !willOpen;
     drawer.setAttribute('aria-hidden', String(!willOpen));
     header.classList.toggle('is-open', willOpen);
     body.classList.toggle('is-locked', willOpen);
@@ -154,10 +161,7 @@
         var first = $('summary, a', drawer);
         if (first) first.focus({ preventScroll: true });
       }
-    } else {
-      if (returnFocus && drawerOpener && doc.contains(drawerOpener)) drawerOpener.focus({ preventScroll: true });
-      drawerOpener = null;
-    }
+    } else drawerOpener = null;
   }
 
   $$('[data-burger]').forEach(function (b) {
@@ -177,11 +181,11 @@
       if (e.key !== 'Tab' || !drawer.classList.contains('is-open')) return;
       var sel = 'a[href], button:not([disabled]), summary, input, select, textarea';
       var zones = [header, drawer];
-      if (dock && dock.classList.contains('is-visible')) zones.push(dock);
+      if (dock && !dock.inert) zones.push(dock);
       var items = [];
       zones.forEach(function (z) {
         $$(sel, z).forEach(function (el) {
-          if (el.tabIndex < 0 || !el.getClientRects().length) return;
+          if (el.tabIndex < 0 || !el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') return;
           // ссылки внутри свернутого раздела недоступны; сам заголовок раздела (summary) — доступен
           var closed = el.closest('details:not([open])');
           if (closed && !(el.tagName === 'SUMMARY' && el.parentNode === closed)) return;
@@ -212,7 +216,7 @@
 
   /* ---------------------------------------------------------------------- заголовки по словам */
 
-  if (!reduceMotion) {
+  if (!motion.matches) {
     $$('[data-split]').forEach(function (el) {
       if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
       var n = 0;
@@ -244,7 +248,7 @@
 
   var revealEls = $$('[data-reveal], [data-split]');
   if (revealEls.length) {
-    if (reduceMotion || !('IntersectionObserver' in window)) {
+    if (motion.matches || !('IntersectionObserver' in window)) {
       revealEls.forEach(function (el) { el.classList.add('is-in'); });
     } else {
       var io = new IntersectionObserver(function (entries) {
@@ -253,6 +257,12 @@
         });
       }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
       revealEls.forEach(function (el) { io.observe(el); });
+      doc.addEventListener('focusin', function (e) {
+        for (var el = e.target.closest('[data-reveal], [data-split]'); el; el = el.parentElement?.closest('[data-reveal], [data-split]')) {
+          el.classList.add('is-in');
+          io.unobserve(el);
+        }
+      });
       // перед печатью и сохранением в PDF показываем все, что еще не «проявилось»
       window.addEventListener('beforeprint', function () {
         revealEls.forEach(function (el) { el.classList.add('is-in'); });
@@ -269,26 +279,109 @@
     }
   }
 
-  /* ---------------------------------------------------------------------- видео первого экрана */
+  /* ---------------------------------------------------------------------- загрузка первого экрана */
+
+  var allowHeroVideo = !motion.matches && !navigator.connection?.saveData;
+  var loader = $('[data-site-loader]');
+  var firstPoster = loader && $('main .hero__media img, main .page-head__bg img');
+  if (firstPoster && !firstPoster.complete) {
+    var loadingVideo = allowHeroVideo && $('video[data-src]', firstPoster.closest('.hero__media, .page-head__bg'));
+    var loaderEvents = new AbortController();
+    var loaderOptions = { once: true, signal: loaderEvents.signal };
+    var showLoader = setTimeout(function () {
+      if (!firstPoster.complete) loader.classList.add('is-visible');
+    }, 180);
+    var loaderDeadline = setTimeout(closeLoader, 900);
+    function closeLoader() {
+      clearTimeout(showLoader);
+      clearTimeout(loaderDeadline);
+      loaderEvents.abort();
+      loader.classList.remove('is-visible');
+    }
+    firstPoster.addEventListener('load', function () {
+      if (!loadingVideo || !loader.classList.contains('is-visible')) closeLoader();
+    }, loaderOptions);
+    firstPoster.addEventListener('error', closeLoader, loaderOptions);
+    if (loadingVideo) {
+      loadingVideo.addEventListener('loadeddata', closeLoader, loaderOptions);
+      loadingVideo.addEventListener('error', closeLoader, loaderOptions);
+    }
+    doc.addEventListener('pointerdown', closeLoader, loaderOptions);
+    doc.addEventListener('focusin', closeLoader, loaderOptions);
+    window.addEventListener('pagehide', closeLoader, loaderOptions);
+  }
 
   $$('[data-hero-video]').forEach(function (wrap) {
     var video = $('video', wrap);
-    if (!video || reduceMotion || (navigator.connection && navigator.connection.saveData)) return;
-    var src = window.innerWidth < 760 && video.dataset.srcMobile ? video.dataset.srcMobile : video.dataset.src;
-    if (!src) return;
-    video.src = src;
-    video.addEventListener('playing', function () { wrap.classList.add('is-playing'); });
-    function play() {
-      var attempt = video.play();
-      if (attempt && attempt.catch) attempt.catch(function () { /* остается постер */ });
+    if (!video?.dataset.src) return;
+    var portraitSource = $('picture source[media]', wrap);
+    var mobileView = window.matchMedia(portraitSource ? portraitSource.media : '(max-width: 759px)');
+    var control = $('[data-hero-video-toggle]', wrap.parentElement);
+    var playIcon = control && $('[data-hero-play]', control);
+    var pauseIcon = control && $('[data-hero-pause]', control);
+    var playback = 'auto';
+    var ready = false;
+    var visible = !('IntersectionObserver' in window);
+    function updateControl() {
+      if (!control) return;
+      playIcon.hidden = !video.paused;
+      pauseIcon.hidden = video.paused;
+      control.setAttribute('aria-label', video.paused ? 'Воспроизвести фоновое видео' : 'Поставить фоновое видео на паузу');
     }
+
+    function syncVideo() {
+      var autoplay = playback === 'auto' && ready && !motion.matches && !navigator.connection?.saveData;
+      if (!visible || doc.hidden || $('dialog[open]') || (!autoplay && playback !== 'playing')) video.pause();
+      else {
+        var source = (mobileView.matches && video.dataset.srcMobile) || video.dataset.src;
+        var sourceChanged = video.getAttribute('src') !== source;
+        if (sourceChanged) video.src = source;
+        if (sourceChanged || video.paused) video.play().catch(updateControl);
+      }
+      updateControl();
+    }
+
+    if (control) {
+      control.hidden = false;
+      control.addEventListener('click', function () {
+        playback = video.paused ? 'playing' : 'paused';
+        syncVideo();
+      });
+    }
+    video.addEventListener('playing', function () { wrap.classList.add('is-playing'); updateControl(); });
+    video.addEventListener('pause', updateControl);
+    if (video.dataset.srcMobile) mobileView.addEventListener('change', function () {
+      wrap.classList.remove('is-playing');
+      syncVideo();
+    });
+    motion.addEventListener('change', function () {
+      if (motion.matches) playback = 'paused';
+      syncVideo();
+    });
+    doc.addEventListener('visibilitychange', syncVideo);
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) { if (entry.isIntersecting) play(); else video.pause(); });
+      new IntersectionObserver(function ([entry]) {
+        visible = entry.isIntersecting;
+        syncVideo();
       }, { threshold: 0.15 }).observe(wrap);
-    } else {
-      play();
     }
+    doc.addEventListener('close', syncVideo, true);
+    function afterFirstPaint() {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var readyToPlay = function () {
+            ready = true;
+            syncVideo();
+          };
+          if (window.requestIdleCallback) window.requestIdleCallback(readyToPlay);
+          else window.setTimeout(readyToPlay, 0);
+        });
+      });
+    }
+    var poster = $('img', wrap);
+    if (poster && poster.decode) poster.decode().then(afterFirstPaint, afterFirstPaint);
+    else if (document.readyState === 'complete') afterFirstPaint();
+    else window.addEventListener('load', afterFirstPaint, { once: true });
   });
 
   /* ---------------------------------------------------------------------- табы */
@@ -346,8 +439,8 @@
       if (prev) prev.disabled = track.scrollLeft < 8;
       if (next) next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8;
     }
-    if (prev) prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: reduceMotion ? 'auto' : 'smooth' }); });
-    if (next) next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: reduceMotion ? 'auto' : 'smooth' }); });
+    if (prev) prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: motion.matches ? 'instant' : 'smooth' }); });
+    if (next) next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: motion.matches ? 'instant' : 'smooth' }); });
     track.addEventListener('scroll', function () { requestAnimationFrame(update); }, { passive: true });
     window.addEventListener('resize', update);
     update();
@@ -360,12 +453,20 @@
     var inner = $('.seo-text__inner', box);
     if (!btn || !inner) return;
     if (inner.scrollHeight <= inner.clientHeight + 40) { box.classList.add('is-open'); btn.hidden = true; return; }
-    btn.addEventListener('click', function () {
-      var open = box.classList.toggle('is-open');
+    function setExpanded(open) {
+      box.classList.toggle('is-open', open);
       btn.setAttribute('aria-expanded', String(open));
       $('span', btn).textContent = open ? 'Свернуть' : 'Читать полностью';
-      // после сворачивания длинного текста блок не должен остаться выше экрана
-      if (!open && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
+    }
+    inner.addEventListener('focusin', function (e) {
+      if (e.target.getBoundingClientRect().bottom > inner.getBoundingClientRect().bottom) setExpanded(true);
+    });
+    btn.addEventListener('click', function () {
+      var open = !box.classList.contains('is-open');
+      setExpanded(open);
+      if (!open && btn.getBoundingClientRect().top < (header?.offsetHeight || 0)) {
+        btn.scrollIntoView({ behavior: 'instant', block: 'center' });
+      }
     });
   });
 
@@ -434,11 +535,13 @@
     if (chat && chat.open) chat.close();
     if (trigger) {
       var ds = trigger.dataset;
-      var subject = ds.modalSubject;
-      if (subject) {
-        var subj = $('input[name="subject"]', dlg);
-        if (subj) subj.value = subject;
-      }
+      var subj = $('input[name="subject"]', dlg);
+      if (subj) subj.value = ds.modalSubject || subj.defaultValue;
+      var origin = {form_tag: ds.leadTag, form_id: ds.leadFormId, cta: trigger.textContent.trim().slice(0, 200)};
+      Object.keys(origin).forEach(function (key) {
+        var input = $('input[name="' + key + '"]', dlg);
+        if (input) input.value = origin[key] || input.defaultValue;
+      });
       var t = $('[data-modal-title]', dlg);
       var x = $('[data-modal-text]', dlg);
       var l = $('[data-modal-label]', dlg);
@@ -704,30 +807,54 @@
   if (lb) {
     var lbImg = $('[data-lightbox-img]', lb);
     var lbCount = $('[data-lightbox-count]', lb);
+    var lbCaption = $('[data-lightbox-caption]', lb);
+    var lbStatus = $('[data-lightbox-status]', lb);
     var lbItems = [];
     var lbIndex = 0;
+    var lbPending = null;
     var showLb = function (i) {
       lbIndex = (i + lbItems.length) % lbItems.length;
       var it = lbItems[lbIndex];
-      lbImg.src = it.href;
-      lbImg.alt = it.dataset.alt || '';
-      lbCount.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
+      var image = new Image();
+      lbPending = image;
+      lbStatus.textContent = lbImg.hidden ? 'Загружаем изображение…' : '';
+      lbStatus.hidden = !lbImg.hidden;
+      image.className = lbImg.className;
+      image.setAttribute('data-lightbox-img', '');
+      image.alt = it.dataset.alt || '';
+      image.onload = function () {
+        if (lbPending !== image || !lb.open) return;
+        lbImg.replaceWith(image);
+        lbImg = image;
+        lbCount.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
+        lbCaption.textContent = it.dataset.galleryCaption || '';
+        lbCaption.hidden = !lbCaption.textContent;
+        lbStatus.hidden = true;
+      };
+      image.onerror = function () {
+        if (lbPending !== image || !lb.open) return;
+        lbStatus.textContent = 'Изображение не загрузилось';
+        lbStatus.hidden = false;
+      };
+      image.src = it.href;
     };
     doc.addEventListener('click', function (e) {
       var item = e.target.closest('[data-gallery-item]');
-      if (!item) return;
-      var scope = item.closest('[data-gallery]') || doc;
+      if (!item || typeof lb.showModal !== 'function') return;
+      var scope = doc.getElementById(item.dataset.galleryRef || '') || item.closest('[data-gallery]') || doc;
       lbItems = $$('[data-gallery-item]', scope).filter(function (a, i, arr) {
         return arr.findIndex(function (b) { return b.href === a.href; }) === i;
       });
       var idx = lbItems.findIndex(function (a) { return a.href === item.href; });
+      if (idx < 0) return;
       e.preventDefault();
       lb.classList.toggle('is-single', lbItems.length < 2); // одно фото — без стрелок и счетчика
-      showLb(Math.max(idx, 0));
-      if (typeof lb.showModal === 'function') {
-        doc.getElementById('modal-chat')?.close();
-        lb.showModal();
-      }
+      lbImg.hidden = true;
+      lbCaption.hidden = true;
+      lbCount.textContent = '';
+      doc.getElementById('modal-chat')?.close();
+      lb.showModal();
+      showLb(idx);
     });
     // клик по темному полю вокруг фото закрывает просмотр
     lb.addEventListener('click', function (e) {
@@ -754,22 +881,34 @@
 
   var cookie = doc.getElementById('cookie');
   if (cookie) {
-    var accepted = false;
-    try { accepted = localStorage.getItem('mg-cookie') === '1'; } catch (err) { /* приватный режим */ }
-    if (!accepted) {
-      cookie.hidden = false;
-      // плашка не должна закрывать первый экран: показываем ее после первой прокрутки или через 12 секунд
-      var showCookie = function () {
+    var choice;
+    try { choice = localStorage.getItem('mg-cookie'); } catch (err) { /* приватный режим */ }
+    if (choice !== 'necessary' && choice !== 'all') {
+      var stopCookieTimer = function () {
         window.removeEventListener('scroll', onFirstScroll);
+        clearTimeout(cookieTimer);
+      };
+      var showCookie = function () {
+        stopCookieTimer();
+        cookie.hidden = false;
         cookie.classList.add('is-visible');
       };
-      var onFirstScroll = function () { if (window.scrollY > 240) showCookie(); };
-      window.addEventListener('scroll', onFirstScroll, { passive: true });
-      setTimeout(showCookie, 12000);
-      $('[data-cookie-accept]', cookie).addEventListener('click', function () {
-        try { localStorage.setItem('mg-cookie', '1'); } catch (err) { /* нет доступа */ }
+      var hideCookie = function () {
+        stopCookieTimer();
+        cookie.hidden = true;
         cookie.classList.remove('is-visible');
-        setTimeout(function () { cookie.hidden = true; }, 600);
+      };
+      var onFirstScroll = function () { if (window.scrollY > 80) showCookie(); };
+      var cookieTimer = setTimeout(showCookie, 12000);
+      window.addEventListener('scroll', onFirstScroll, { passive: true });
+      cookie.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-cookie-choice]');
+        if (!button) return;
+        try { localStorage.setItem('mg-cookie', button.dataset.cookieChoice); } catch (err) { /* нет доступа */ }
+        hideCookie();
+      });
+      window.addEventListener('storage', function (event) {
+        if (event.key === 'mg-cookie' && (event.newValue === 'necessary' || event.newValue === 'all')) hideCookie();
       });
     }
   }
@@ -790,15 +929,17 @@
 
   var toastEl = $('.toast');
   var toastTimer = null;
+  var toastHideTimer = null;
   window.mgToast = function (text) {
     if (!toastEl) return;
     toastEl.hidden = false;
     toastEl.textContent = text;
     requestAnimationFrame(function () { toastEl.classList.add('is-visible'); });
     clearTimeout(toastTimer);
+    clearTimeout(toastHideTimer);
     toastTimer = setTimeout(function () {
       toastEl.classList.remove('is-visible');
-      setTimeout(function () { toastEl.hidden = true; }, 320);
+      toastHideTimer = setTimeout(function () { toastEl.hidden = true; }, 320);
     }, 2800);
   };
 

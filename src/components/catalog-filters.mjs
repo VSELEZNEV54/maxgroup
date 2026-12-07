@@ -1,4 +1,4 @@
-// На вложенных страницах марка и модель ведут в соответствующий раздел каталога.
+// На вложенных страницах марка и модель задают исходный выбор фильтра.
 import { html, esc, attrs, u, a, count, slugify } from '../lib/core.mjs';
 import { icon } from '../lib/icons.mjs';
 import { generationsFor } from '../data/generations.mjs';
@@ -35,8 +35,7 @@ export function ranked(options, rows, key) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru', { numeric: true }));
 }
 
-// У некоторых комплектаций есть свой каталог предложений, но нет примера лота
-// в основной сетке. Такой пункт открывает существующую страницу этой модели.
+// Варианты из подборок дополняют модели, для которых в основном каталоге нет лотов.
 export function includeModelProfiles(ctx, cars, country, scope = {}) {
   const brands = new Map((scope.brands || choices(cars, (c) => c.brandSlug, (c) => c.brand)).map((b) => [b.value, { ...b }]));
   const models = new Map((scope.models || choices(cars, (c) => c.modelSlug, (c) => c.model)).map((m) => [m.value, m]));

@@ -7,13 +7,16 @@ import { quizSection } from './quiz.mjs';
 
 export const profilePrice = (entry) => entry.priceRub ? 'от ' + cardPrice(entry.priceRub) : 'По запросу';
 export const profilePriceLabel = (entry) => ['Ориентир под ключ', entry.priceDestination].filter(Boolean).join(' ');
+export const catalogOrderHeadline = (name, from) => `${name} ${from} под заказ с доставкой за 25 дней`;
 
-export function catalogLandingHead({ crumbs, h1, lead, photo, video, country, requestTitle, actions }) {
+export function catalogLandingHead({ crumbs, h1, lead, photo, cover, video, country, requestTitle, actions }) {
   const title = requestTitle || (country ? `Подберём авто ${country.from}` : 'Подберём авто под ваш бюджет');
   const subject = ['Подбор автомобиля', ...crumbs.slice(1).map((crumb) => crumb.name)].join(' · ');
   return pageHead({
-    cls: country && !photo ? 'catalog-landing catalog-landing--country' : 'catalog-landing', lightSide: true, crumbs, h1, lead,
-    photo: photo || country?.landingPhoto || 'img/misc/quiz-port-lineup.webp',
+    cls: cx('catalog-landing', country && !photo && !cover && 'catalog-landing--country'),
+    lightSide: true, crumbs, h1, lead,
+    photo: cover?.wide || photo || country?.landingVideo?.poster || 'img/misc/quiz-port-lineup.webp',
+    photoAlt: cover?.title, mobilePhoto: cover?.tall,
     video,
     side: html`<aside class="catalog-landing__request" aria-label="Заявка на подбор">
       <h2 class="h3">${typo(esc(title))}</h2>
@@ -176,11 +179,11 @@ const PARTS = [
 export function priceParts({ white = false } = {}) {
   return html`
     <section class="${cx('section', white && 'section--white')}">
-      <div class="container">
+      <div class="container" id="smeta">
         ${sectionHead({
-          label: 'Цена под ключ',
-          title: duo('Из чего складывается', 'итоговая стоимость'),
-          lead: 'В каталоге указана цена автомобиля во Владивостоке со всеми платежами. Если утилизационный сбор в нее не вошел, это отмечено в карточке. Доставка в ваш город считается отдельно.',
+          label: 'Состав сметы',
+          title: duo('Цена под ключ', 'без скрытых платежей'),
+          lead: 'В карточке видно, какие расходы уже учтены. Если утильсбор предстоит рассчитать, это отмечено в цене. Доставка из Владивостока в ваш город считается отдельно.',
           actions: btn('Рассчитать в калькуляторе', R.calculator, { variant: 'dark' }),
         })}
         <div class="price-parts">
@@ -228,7 +231,7 @@ export function brandTiles(brands, { from = '' } = {}) {
             (b, i) => html`
           <a class="tile" href="${u(b.url)}"${reveal(Math.min(i % 5, 4))}>
             <span class="tile__name">${esc(b.name)}${from ? ` <span class="mute">${esc(from)}</span>` : ''}</span>
-            <span class="tile__meta"><span>${b.models.slice(0, 3).map((m) => esc(m.name)).join(', ')}${b.models.length > 3 ? '…' : ''} · ${fromShort(b)}</span>${icon('arrow')}</span>
+            <span class="tile__meta"><span>${b.modelLinks.slice(0, 3).map((m) => esc(m.name)).join(', ')}${b.modelLinks.length > 3 ? '…' : ''} · ${fromShort(b)}</span>${icon('arrow')}</span>
           </a>`
           )}
         </div>`;

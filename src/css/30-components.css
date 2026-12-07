@@ -11,6 +11,12 @@
   transform-origin: 55% 10%;
 }
 
+.sales-portrait--headshot {
+  object-position: 50% 28%;
+  transform-origin: 0 0;
+  transform: translate(-69%, -3%) scale(2.1);
+}
+
 /* --- Кнопки ---------------------------------------------------------------- */
 
 .btn {
@@ -58,19 +64,19 @@
 }
 
 .btn--primary {
-  --btn-bg: var(--accent);
+  --btn-bg: var(--accent-fill) border-box no-repeat;
 }
 
 .btn--primary:hover {
-  --btn-bg: var(--accent-hover);
+  --btn-bg: var(--brand-gradient-hover) border-box no-repeat;
 }
 
 .btn--primary:active {
-  --btn-bg: var(--accent-press);
+  --btn-bg: var(--brand-gradient-press) border-box no-repeat;
 }
 
 .btn--dark:hover {
-  --btn-bg: var(--accent);
+  --btn-bg: var(--accent-fill) border-box no-repeat;
 }
 
 .btn--light {
@@ -79,7 +85,7 @@
 }
 
 .btn--light:hover {
-  --btn-bg: var(--accent);
+  --btn-bg: var(--accent-fill) border-box no-repeat;
   --btn-fg: #fff;
 }
 
@@ -196,7 +202,7 @@
 
 .status--ok::before { background: var(--ok); }
 .status--transit::before { background: #e8a214; animation: pulse 2.2s var(--ease-inout) infinite; }
-.status--auction::before { background: var(--accent); animation: pulse 2.2s var(--ease-inout) infinite; }
+.status--auction::before { background: var(--accent-fill); animation: pulse 2.2s var(--ease-inout) infinite; }
 .status--dark { background: var(--ink); color: #fff; }
 
 @keyframes pulse {
@@ -220,7 +226,7 @@
 }
 
 .badge--accent {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -348,7 +354,7 @@
 }
 
 .fact--accent {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -473,11 +479,11 @@ a.card:hover .label {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.car:hover .car__media img {
-  transform: scale(1.045);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .car:hover .car__media img { transform: scale(1.025); }
 }
 
 .car__badges {
@@ -604,6 +610,7 @@ a.card:hover .label {
 .car__go svg {
   width: 14px;
   height: 14px;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 .car__foot .car__go {
@@ -617,15 +624,14 @@ a.card:hover .label {
 .car__foot .car__go svg {
   width: 18px;
   height: 18px;
-  transition: transform var(--dur-base) var(--ease-out);
 }
 
-.car:is(:hover, :focus-within) .car__go {
-  background: var(--accent);
+:is(.car, .case):is(:hover, :focus-within) .car__go {
+  background: var(--accent-fill);
   color: #fff;
 }
 
-.car:is(:hover, :focus-within) .car__go svg {
+:is(.car, .case):is(:hover, :focus-within) .car__go svg {
   transform: rotate(-45deg);
 }
 
@@ -654,11 +660,11 @@ a.card:hover .label {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.case:hover .case__media img {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .case:hover .case__media img { transform: scale(1.025); }
 }
 
 .case__media .status {
@@ -783,7 +789,7 @@ a.card:hover .label {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 1.4s var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .country__bg::after {
@@ -793,8 +799,8 @@ a.card:hover .label {
   background: linear-gradient(180deg, rgba(10, 12, 15, 0.5) 0%, rgba(10, 12, 15, 0) 34%, rgba(10, 12, 15, 0.18) 52%, rgba(10, 12, 15, 0.9) 100%);
 }
 
-.country:hover .country__bg img {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .country:hover .country__bg img { transform: scale(1.025); }
 }
 
 .country__top {
@@ -854,7 +860,7 @@ a.card:hover .label {
 
 .country:hover .country__arrow {
   transform: rotate(-45deg);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 
@@ -1871,7 +1877,7 @@ select.field__control {
 .check input:checked {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / 12px no-repeat,
-    var(--check-fill, var(--accent));
+    var(--accent-fill) border-box no-repeat;
   border-color: var(--accent);
 }
 
@@ -2093,7 +2099,7 @@ html:has(dialog:modal) {
 }
 
 .modal[open] {
-  animation: modal-in var(--dur-slow) var(--ease-out);
+  animation: modal-in var(--dur-base) var(--ease-out);
 }
 
 .modal[open]::backdrop {
@@ -2178,100 +2184,114 @@ html:has(dialog:modal) {
 }
 
 .cookie {
+  --cookie-base: max(12px, env(safe-area-inset-bottom));
+  --cookie-bottom: var(--cookie-base);
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: var(--cookie-base);
   z-index: var(--z-toast);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: min(440px, calc(100vw - 32px));
-  padding: 12px 12px 12px 18px;
+  width: min(312px, calc(100% - 24px));
+  padding: 10px 11px;
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--ink);
-  color: var(--on-dark-2);
+  background: var(--card);
+  color: var(--text-2);
   font-size: 0.75rem;
-  line-height: 1.4;
-  box-shadow: var(--shadow-float);
-  transform: translateY(calc(100% + 32px));
-  transition: transform var(--dur-slow) var(--ease-out);
+  line-height: 1.35;
+  box-shadow: var(--shadow-pop);
+  translate: 0 calc(var(--cookie-base) - var(--cookie-bottom));
+  transition: translate var(--dur-base) var(--ease-out);
 }
 
-.cookie.is-visible {
-  transform: none;
+body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
+.cookie.is-visible { animation: fade-in var(--dur-base) var(--ease-out); }
+.cookie p { padding-inline-end: 18px; }
+
+.cookie__close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--text);
 }
+
+.cookie__close svg { width: 16px; height: 16px; }
+.cookie__close:hover { color: var(--accent); }
 
 .cookie a {
-  color: #fff;
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
+.cookie__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
 .cookie .btn {
-  flex: none;
-  --btn-bg: #fff;
-  --btn-fg: var(--ink);
+  min-height: 32px;
+  padding-inline: 9px;
+  font-size: 0.75rem;
 }
 
-.cookie .btn:hover {
-  --btn-bg: var(--accent);
-  --btn-fg: #fff;
+.cookie__necessary {
+  --btn-bg: var(--paper);
+  --btn-fg: var(--text);
 }
 
-/* до 1240px плашка уже — не заезжает на плавающую «пилюлю» по центру */
-@media (max-width: 1240px) {
-  .cookie {
-    width: min(360px, calc(100vw - 32px));
+.cookie__necessary:hover { --btn-bg: var(--paper-2); }
+
+@media (max-width: 980px) {
+  body:not(.calc-in-view):has(.dock.is-visible) .cookie {
+    --cookie-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   }
 }
 
-/* на главной плашка встает левее кнопки паузы видео, а не поверх нее
-   (с 1420px — уже без пересечения с «пилюлей» по центру) */
-@media (min-width: 1420px) {
-  body:has(.hero__toggle) .cookie {
-    right: calc(var(--gutter) + 56px);
+@media (max-width: 900px) {
+  body:has(.calc-dock.is-visible) .cookie {
+    --cookie-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   }
 }
 
-/* телефон: плашка стоит над «пилюлей» с главной кнопкой и не перекрывает ее и кнопку меню */
 @media (max-width: 720px) {
-  .cookie {
-    left: 8px;
-    right: 8px;
-    bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 66px);
-    width: auto;
-    padding: 10px 10px 10px 14px;
+  body:has(.chat-launch) .cookie {
+    max-width: calc(100% - var(--chat-size) - var(--chat-edge) - 24px);
+  }
+
+  body:has(.buybar:not(.is-hidden)) .cookie {
+    --cookie-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
 
-/* --- Бегущая строка марок --------------------------------------------------------------------------------------------- */
+@media (max-width: 359px) {
+  .cookie { padding-inline: 8px; }
+  .cookie__actions { gap: 4px; }
+  .cookie .btn { padding-inline: 6px; }
+}
+
+/* --- Лента марок --------------------------------------------------------------------------------------------- */
 
 .marquee {
-  --fade: min(4vw, var(--sp-7));
-  --marquee-mask: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
-  overflow: hidden;
-  mask-image: var(--marquee-mask);
-  -webkit-mask-image: var(--marquee-mask);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
 }
 
 .marquee__track {
-  display: flex;
-  width: max-content;
-  animation: marquee var(--marquee-dur, 60s) linear infinite;
-}
-
-.marquee:hover .marquee__track,
-.marquee:focus-within .marquee__track {
-  animation-play-state: paused;
-}
-
-.marquee__group {
   --mark-size: clamp(34px, 3.25vw, 52px);
   --mark-gap: clamp(48px, 6vw, 104px);
   display: flex;
+  width: max-content;
   align-items: center;
   gap: var(--mark-gap);
-  padding-inline: calc(var(--mark-gap) / 2);
+  padding: 4px calc(var(--mark-gap) / 2);
 }
 
 .marquee__item {
@@ -2295,10 +2315,6 @@ html:has(dialog:modal) {
 }
 
 .marquee__item:is(:hover, :focus-visible) img { opacity: 1; }
-
-@keyframes marquee {
-  to { transform: translateX(-50%); }
-}
 
 /* --- Проза (статьи, SEO-тексты) ------------------------------------------------------------------------------------------ */
 
@@ -2486,8 +2502,7 @@ html:has(dialog:modal) {
 .seo-text__inner {
   position: relative;
   max-height: var(--seo-max, 420px);
-  overflow: hidden;
-  transition: max-height var(--dur-slow) var(--ease-out);
+  overflow: clip;
 }
 
 .seo-text.is-open .seo-text__inner {

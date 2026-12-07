@@ -2,7 +2,7 @@
 // Тексты — data/content/company.json. Факты о компании — только из data/source/maxgroup.json,
 // отраслевые цифры — только из data/source/calc-rules.json (подставляются в тексты через {{переменные}}).
 import { html, esc, u, img, typo, price, num, count, plural, cx, groupBy } from '../lib/core.mjs';
-import { faqLd, reviewsLd } from '../lib/seo.mjs';
+import { faqLd } from '../lib/seo.mjs';
 import { icon, stars, label, duo, btn, more, reveal, sectionHead, companyFigures, pageHead, caseCard, reviewCard, faqList, linkBlock, ticks, note, route, rail, railNav, ctaBand, leadForm } from '../components/ui.mjs';
 import { R } from '../routes.mjs';
 
@@ -685,7 +685,7 @@ function contactsPage(ctx) {
           <div class="co-ask__panel"${reveal(1)}>
             <h3>${esc(t.form.panelTitle)}</h3>
             <p>${typo(t.form.panelText)}</p>
-            ${leadForm({ subject: 'Сообщение со страницы «Контакты»', fields: ['name', 'phone', 'comment', 'contact'], cta: t.form.cta, btn: 'btn--primary' })}
+            ${leadForm({ subject: 'Сообщение со страницы «Контакты»', fields: ['name', 'phone', 'email', 'comment', 'contact'], cta: t.form.cta, btn: 'btn--primary' })}
           </div>
         </div>
       </div>
@@ -745,7 +745,7 @@ function reviewsPage(ctx) {
     priority: 0.7,
     changefreq: 'weekly',
     images: ctx.reviews.flatMap((r) => r.photos),
-    jsonld: [...reviewsLd(site, unique), faqLd(faq)].filter(Boolean),
+    jsonld: [faqLd(faq)].filter(Boolean),
     render: () => html`
     ${pageHead({
       crumbs,
@@ -1157,7 +1157,7 @@ function sitemapPage(ctx) {
                 (b) => html`
               <div class="co-map__brand">
                 <h4><a href="${u(b.url)}">${esc(b.name)} ${esc(cn.from)}</a><small>${b.count}</small></h4>
-                <ul>${b.models.map((m) => li(m.name, m.url)).join('')}</ul>
+                <ul>${b.modelLinks.map((m) => li(m.name, m.url)).join('')}</ul>
               </div>`
               )}
             </div>`;

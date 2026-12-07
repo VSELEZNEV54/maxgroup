@@ -38,6 +38,7 @@ function flat(v) {
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+export const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 /** Атрибуты из объекта: attrs({class:'a', hidden:true, id:null}) → ' class="a" hidden' */
 export function attrs(o = {}) {

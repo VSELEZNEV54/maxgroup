@@ -442,6 +442,7 @@ function postPage(ctx, p) {
     published: p.date,
     modified: mod,
     ogImage: p.cover ? p.cover.replace(/^assets\//, '') : undefined,
+    ogAlt: p.coverAlt,
     images: p.cover ? [p.cover] : [],
     jsonld: [
       { ...articleLd(site, { title: p.title, description: p.description, url: p.url, image: p.cover, published: p.date, modified: mod, author: null }), articleSection: p.category || undefined, keywords: arr(p.tags).join(', ') || undefined, wordCount: plain(p.html).split(' ').length },

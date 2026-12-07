@@ -15,7 +15,8 @@ def dispatch_pending():
         return
     now = timezone.now()
     states = [Delivery.State.PENDING, Delivery.State.SENDING]
-    ids = Delivery.objects.filter(status__in=states, next_attempt__lte=now).order_by("next_attempt")
+    ids = Delivery.objects.filter(crm__in=settings.CRM_DESTINATIONS, status__in=states, next_attempt__lte=now).exclude(
+        lead__details__has_key="office_v1").order_by("next_attempt")
     for pk in ids.values_list("pk", flat=True)[:200]:
         send_delivery.delay(pk)
 
@@ -27,7 +28,8 @@ def send_delivery(pk):
     with transaction.atomic():
         row = Delivery.objects.select_for_update().select_related("lead").get(pk=pk)
         pending = row.status == Delivery.State.PENDING
-        if (not pending and row.status != Delivery.State.SENDING) or row.next_attempt > timezone.now():
+        if (row.crm not in settings.CRM_DESTINATIONS or
+                (not pending and row.status != Delivery.State.SENDING) or row.next_attempt > timezone.now()):
             return
         row.attempts += 1
         attempt = row.attempts

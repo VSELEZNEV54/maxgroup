@@ -1,21 +1,21 @@
 import json
 import re
 import uuid
-from urllib.parse import urlsplit
-from xml.etree import ElementTree as ET
 
-from django.conf import settings
-from django.http import Http404, HttpResponse, HttpResponseNotAllowed, HttpResponsePermanentRedirect
+from django.http import Http404, HttpResponseNotAllowed, HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
+from django.views.decorators.http import require_safe
 from lxml import etree, html
-from wagtail.models import Site
+from wagtail.views import serve as wagtail_serve
 
 from backend.catalog.detail import edit_snapshot_detail
 from backend.catalog.listing import apply_listing, apply_quiz_prices, lot_url, quiz_inventory, rank_vehicle_options, refresh_card
 from backend.catalog.models import CarLot
-from . import frontend
+from backend.office.forms import identify
+from backend.office import archive, editor, lot_documents
+from . import frontend, seo
 from .markup import apply_editor_sections, first, inner, put_image, read_document, release_file, replace_content, valid_link
 from .models import SiteContacts, SitePage
 
@@ -26,6 +26,7 @@ def script_json(value):
 
 def wire_forms(doc, request):
     forms = doc.xpath("//form[@data-lead-form or contains(concat(' ', @class, ' '), ' q-form ')]")
+    identify(doc, forms, request)
     if not forms:
         return
     apply_quiz_prices(doc)
@@ -86,58 +87,6 @@ def update_contacts(doc, contacts):
                         etree.SubElement(nav, "a", href=block.value["url"]).text = block.value["label"]
 
 
-def update_head(doc, *, path, title="", description="", indexable=True, native=False, lot=None):
-    head = doc.find("head")
-    def meta(attr, key, value):
-        if not value:
-            return
-        el = first(head, f"./meta[@{attr}='{key}']")
-        if el is None:
-            el = etree.SubElement(head, "meta", {attr: key})
-        el.set("content", value)
-    if title:
-        element = head.find("title")
-        if element is None:
-            element = etree.SubElement(head, "title")
-        element.text = title
-        meta("property", "og:title", title)
-        meta("name", "twitter:title", title)
-    if description:
-        meta("name", "description", description)
-        meta("name", "twitter:description", description)
-        meta("property", "og:description", description)
-    canonical = settings.SEO_ORIGIN + path
-    link = first(head, "./link[@rel='canonical']")
-    if link is None:
-        link = etree.SubElement(head, "link", rel="canonical")
-    link.set("href", canonical)
-    meta("property", "og:url", canonical)
-    meta("name", "robots", "index, follow, max-image-preview:large" if indexable and settings.SITE_INDEXABLE else "noindex, follow")
-    for script in head.xpath("./script[@type='application/ld+json']"):
-        graph = json.loads(script.text)
-        if "@graph" not in graph:
-            continue
-        if native:
-            graph["@graph"] = [item for item in graph["@graph"] if item.get("@type") == "WebSite" or "Organization" in (item.get("@type") or [])]
-            if lot:
-                product = {"@type": "Vehicle", "name": lot.title, "url": canonical, "modelDate": str(lot.year or "")}
-                if lot.display_price is not None and not lot.partial:
-                    product["offers"] = {"@type": "Offer", "priceCurrency": "RUB", "price": lot.display_price, "url": canonical}
-                graph["@graph"].append(product)
-        if title:
-            for item in graph["@graph"]:
-                if item.get("@type") == "BreadcrumbList" and item.get("itemListElement"):
-                    item["itemListElement"][-1].update(name=title, item=canonical)
-                if lot and "Car" in (item.get("@type") or []):
-                    item["name"] = lot.title
-                    if lot.editor_price is not None and "offers" in item:
-                        item["offers"]["price"] = lot.editor_price
-                    if lot.cover_id:
-                        src = lot.cover.get_rendition("width-960").url
-                        item["image"] = [src if src.startswith("https://") else settings.SEO_ORIGIN + src]
-        script.text = script_json(graph)
-
-
 def edit_offer_detail(main, lot):
     """Редакторские поля дополняют объявление с его исходной комплектацией и номером."""
     if lot.editor_name:
@@ -170,19 +119,53 @@ def public_page(request, page, *, lot=None, number=1):
         return HttpResponseNotAllowed(["GET", "HEAD"])
     if not page.source_present or page.kind == "routing":
         raise Http404
-    base_url = page.get_url(request=request) or "/"
-    if number == 1 and request.path.endswith("/page/1/"):
-        return HttpResponsePermanentRedirect(base_url)
+    if lot and (destination := archive.supplier_redirect(lot)):
+        query = request.GET.urlencode()
+        response = HttpResponseRedirect(destination + ("?" + query if query else ""))
+        response["Cache-Control"] = "private, no-store"
+        response["X-Robots-Tag"] = "noindex"
+        return response
+    url_parts = page.get_url_parts(request=request)
+    base_url = url_parts[2] if url_parts else "/"
     path = lot_url(lot) if lot else (base_url if number == 1 else f"{base_url}page/{number}/")
+    pagination_alias = (not lot and request.path != path
+                        and re.fullmatch(re.escape(base_url) + r"page/\d+/?", request.path))
     original = lot.source_path if lot else page.source_path
+    saved_document = None
+    withdrawn = lot is not None and not lot.source_present
+    if withdrawn:
+        target = archive.replacement(lot)
+        if target:
+            return HttpResponsePermanentRedirect(lot_url(target))
+        if original:
+            saved_document = lot_documents.read(lot.pk)
+        if original and saved_document is None and not release_file(original).is_file():
+            original = ""
+            lot.source_path = ""
     native = not original
     content_blocks = {} if frontend.wants_page(request) else None
-    doc = read_document(original or "/uslugi/")
+    doc = saved_document if saved_document is not None else read_document(original or "/uslugi/")
+    changes = {}
+    office_preview = request.GET.get("_office_preview") == "1" and request.user.has_perm("website.change_sitepage")
+    if original and not lot:
+        doc, changes = editor.editorial_source(original, doc, office_preview)
     main = first(doc, "//main")
-    title = description = ""
+    contacts = SiteContacts.for_request(request)
     if lot:
         raw = lot.attributes
-        if native or lot.editor_price is not None or lot.description or lot.editor_name or lot.cover_id:
+        if content_blocks is not None and (native or lot.source == "model-offers"):
+            crumbs = first(main, "./section[contains(concat(' ',@class,' '),' page-head ')]") if original else None
+            retained = main.xpath(".//*[@data-gallery-item]/@href") if withdrawn and saved_document is not None else ()
+            manager = first(main, ".//*[@class='manager']")
+            data = frontend.vehicle_data(lot, retained, manager)
+            primary_phone = first(doc, "//header//a[starts-with(@href,'tel:')]/@href")
+            if contacts.phone and data["manager"] and data["manager"]["phoneUrl"] == primary_phone:
+                data["manager"].update(phone=contacts.phone, phoneUrl="tel:+" + re.sub(r"\D", "", contacts.phone))
+            for el in list(main):
+                if el is not crumbs:
+                    main.remove(el)
+            frontend.add_block(main, content_blocks, data)
+        elif native or lot.editor_price is not None or lot.rule_price is not None or lot.description or lot.editor_name or lot.cover_id:
             if original and lot.source == "model-offers":
                 edit_offer_detail(main, lot)
             elif original:
@@ -190,13 +173,8 @@ def public_page(request, page, *, lot=None, number=1):
             else:
                 for el in list(main):
                     main.remove(el)
-                if content_blocks is not None:
-                    frontend.add_block(main, content_blocks, frontend.vehicle_data(lot))
-                else:
-                    photos = [lot.photo_url(p) for p in raw.get("photos", [])]
-                    main.append(html.fragment_fromstring(render_to_string("website/native_lot.html", {"lot": lot, "photos": photos})))
-            title = lot.title + " | Макс Групп"
-            description = lot.description[:180] or f"{lot.title}. {lot.price_text} {lot.price_label}."
+                photos = [lot.photo_url(p) for p in raw.get("photos", [])]
+                main.append(html.fragment_fromstring(render_to_string("website/native_lot.html", {"lot": lot, "photos": photos})))
     else:
         if main is not None:
             apply_editor_sections(main, page, content_blocks)
@@ -211,14 +189,13 @@ def public_page(request, page, *, lot=None, number=1):
             heading = first(doc, "//h1")
             if heading is not None:
                 replace_content(heading, page.title)
-        title = page.seo_title or (page.title if native or page.title != page.source_heading else "")
-        description = page.search_description or (page.title if native else "")
         apply_listing(doc, page, request, number, content_blocks=content_blocks)
+        if pagination_alias:
+            query = request.GET.urlencode()
+            return HttpResponsePermanentRedirect(path + ("?" + query if query else ""))
         for inventory in doc.xpath("//*[@data-model-offers]"):
             # Список уже учитывает актуальную публикацию, цены и фильтры Django.
             inventory.set("data-model-offers", "")
-        if number > 1:
-            title = (title or doc.find("head/title").text or page.title) + f" · Страница {number}"
     # Shared price/name overrides also apply to hand-picked cars on editorial pages.
     cards = doc.xpath("//*[@data-car]")
     if cards:
@@ -229,14 +206,31 @@ def public_page(request, page, *, lot=None, number=1):
                 card.getparent().remove(card)
             elif record:
                 refresh_card(card, record)
-    active_filter = any(control.get("name") in request.GET and bool(request.GET[control.get("name")])
-                        for control in doc.xpath("//*[@data-server-catalog]//*[@data-filter or @data-sort][@name]"))
-    update_head(doc, path=path, title=title, description=description,
-                indexable=(lot.allow_index if lot else page.allow_index) and not active_filter,
-                native=native, lot=lot)
-    update_contacts(doc, SiteContacts.for_request(request))
+    controls = doc.xpath("//*[@data-server-catalog]//*[@data-filter or @data-sort][@name]/@name")
+    if withdrawn:
+        notice = etree.Element("aside", {"class": "container section--sm", "aria-label": "Статус автомобиля"})
+        etree.SubElement(notice, "p").text = "Автомобиль снят с продажи. Сохранили фотографии и последний расчёт."
+        main.insert(0, notice)
+        for offer in main.xpath(".//*[@data-active-price-offer]"):
+            offer.getparent().remove(offer)
+        for cta in main.xpath(".//*[@data-modal='request']"):
+            cta.set("data-lead-tag", "similar")
+            cta.set("data-modal-subject", "Хочу такой же автомобиль: " + lot.title)
+            replace_content(cta, "Хочу такой же")
+    editor.apply_edits(doc, changes)
+    editor.apply_tariffs(doc)
+    variant_params = controls + list(seo.VARIANT_PARAMS.get(page.kind, ()))
+    active_filter = any(name in request.GET for name in variant_params)
+    update_contacts(doc, contacts)
+    indexable = seo.update_head(doc, page=page, lot=lot, path=path, number=number,
+                                contacts=contacts, active_filter=active_filter)
     wire_forms(doc, request)
-    return document_response(request, doc, blocks=content_blocks)
+    if office_preview:
+        editor.mark_readonly(doc)
+    response = document_response(request, doc, blocks=content_blocks)
+    if not indexable or office_preview:
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def document_response(request, doc, status=200, blocks=None):
@@ -254,51 +248,19 @@ def document_response(request, doc, status=200, blocks=None):
 
 def not_found(request, exception=None):
     doc = read_document("/404.html")
+    seo.link_canonical(doc.find("head"), None)
+    seo.meta(doc.find("head"), "name", "robots", "noindex, follow")
     wire_forms(doc, request)
     return document_response(request, doc, status=404)
 
 
-def robots(request):
-    if not settings.SITE_INDEXABLE:
-        return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
-    text = release_file("/robots.txt").read_text()
-    text = re.sub(r"(?m)^Sitemap: .+$", "Sitemap: " + settings.SEO_ORIGIN + "/sitemap.xml", text)
-    return HttpResponse(text, content_type="text/plain")
-
-
-def sitemap(request):
-    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    ET.register_namespace("", ns["sm"])
-    ET.register_namespace("image", "http://www.google.com/schemas/sitemap-image/1.1")
-    old = ET.parse(release_file("/sitemap.xml"))
-    source = {urlsplit(el.findtext("sm:loc", namespaces=ns)).path: el for el in old.getroot()}
-    root = ET.Element("{%s}urlset" % ns["sm"])
-    site = Site.find_for_request(request)
-    pages = SitePage.objects.descendant_of(site.root_page, inclusive=True).live().public().filter(source_present=True)
-    base_path = site.root_page.url_path
-    def url_path(p):
-        return "/" + p.url_path[len(base_path):]
-    urls = [(url_path(p), p.last_published_at, bool(p.live_revision and p.live_revision.user_id))
-            for p in pages.filter(allow_index=True).exclude(kind="routing").select_related("live_revision")
-            .only("url_path", "last_published_at", "live_revision__user_id")]
-    urls.extend((url_path(l.parent) + l.slug + "/", l.updated_at,
-                 bool(l.editor_name or l.editor_price is not None or l.cover_id or l.description))
-                for l in CarLot.objects.filter(
-        available=True, source_present=True, allow_index=True, parent__in=pages)
-        .select_related("parent").only("slug", "updated_at", "parent__url_path", "editor_name", "editor_price", "cover", "description"))
-    for path, modified, edited in urls:
-        elem = source.get(path)
-        if elem is None:
-            elem = ET.Element("{%s}url" % ns["sm"])
-            ET.SubElement(elem, "{%s}loc" % ns["sm"])
-        elem.find("sm:loc", ns).text = settings.SEO_ORIGIN + path
-        if modified and (edited or path not in source):
-            mod = elem.find("sm:lastmod", ns)
-            if mod is None:
-                mod = ET.SubElement(elem, "{%s}lastmod" % ns["sm"])
-            mod.text = modified.date().isoformat()
-        root.append(elem)
-    return HttpResponse(ET.tostring(root, encoding="utf-8", xml_declaration=True), content_type="application/xml")
+@require_safe
+def public_without_slash(request, path):
+    # Check the real page before redirecting. A missing legacy lot should return a direct 404.
+    response = wagtail_serve(request, path + "/")
+    if response.status_code == 200:
+        return HttpResponsePermanentRedirect(request.get_full_path(force_append_slash=True))
+    return response
 
 
 def release_asset(request, filename):

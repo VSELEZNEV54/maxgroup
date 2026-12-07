@@ -30,6 +30,7 @@ function copy(from, to) {
 for (const f of ['inter-tight-cyrillic.woff2', 'inter-tight-cyrillic-ext.woff2', 'inter-tight-latin.woff2', 'inter-tight-latin-ext.woff2']) {
   copy(join(ROOT, 'assets/fonts', f), join(A, 'fonts', f));
 }
+copy(join(ROOT, 'src/css/01-brand.css'), join(A, 'site-palette.css'));
 copy(join(ROOT, 'design-system/assets/logo-light.svg'), join(A, 'logo-light.svg'));
 for (const f of ['flag-jp.svg', 'flag-cn.svg', 'favicon-48.png', 'apple-touch-icon.png']) {
   copy(join(ROOT, 'assets/img/brand', f), join(A, f));
@@ -47,7 +48,9 @@ const SIZES = existsSync(join(A, 'img/renders/sizes.json')) ? JSON.parse(readFil
 // оригинальные знаки мессенджеров (assets/brand): Telegram с telegram.org, MAX растр 192 px из официального svg max.ru (сам svg из 150 клиньев с масками на маленьком размере рассыпается), WhatsApp с Wikimedia Commons без белой обводки, кадр по зеленому пузырю
 const BRAND_EXT = { telegram: 'svg', whatsapp: 'svg', max: 'webp' };
 const brand = (k, size) => `<img class="q-brand" src="../assets/brand/${k}.${BRAND_EXT[k]}" alt="" width="${size}" height="${size}" decoding="async">`;
-const logoSvg = () => readFileSync(join(A, 'logo-light.svg'), 'utf8').replace('<svg ', '<svg aria-hidden="true" ');
+const logoSvg = () => readFileSync(join(A, 'logo-light.svg'), 'utf8')
+  .replace('<svg ', '<svg aria-hidden="true" ')
+  .replace(/fill="#005dfa"/gi, 'fill="var(--accent)"');
 
 // --- части страницы ------------------------------------------------------------------------------------
 const LABELS = { color: 'Цвет', age: 'Возраст', mileage: 'Пробег', budget: 'Бюджет' };
@@ -167,6 +170,7 @@ function page(m) {
 <link rel="icon" href="../assets/favicon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <link rel="preload" href="../assets/fonts/inter-tight-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site-palette.css">
 <link rel="stylesheet" href="../assets/quiz.css">
 </head>
 <body data-state="start">
@@ -259,6 +263,7 @@ function hub() {
 <title>Квизы подбора | Макс Групп</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48">
+<link rel="stylesheet" href="assets/site-palette.css">
 <link rel="stylesheet" href="assets/quiz.css">
 </head>
 <body class="q-hub">

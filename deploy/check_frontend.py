@@ -55,6 +55,23 @@ def check(origin):
         if path.startswith("/catalog/"):
             assert listing(doc) == listing(expected), path
 
+    # A make owns its market-specific cover; the model and filtered list are separate pages.
+    for path, prefix in (
+        ("/avto-iz-yaponii/toyota/", "/assets/img/catalog-brands/toyota-japan-"),
+        ("/avto-iz-kitaya/toyota/", "/assets/img/catalog-brands/toyota-china-"),
+        ("/avto-iz-yaponii/toyota/prius/", "/assets/img/catalog-models/avto-iz-yaponii/toyota/prius/"),
+        ("/avto-iz-korei/mini/", "/assets/img/catalog-brands/mini-korea-"),
+        ("/avto-iz-korei/mini/cooper/", "/assets/img/catalog-models/avto-iz-korei/mini/cooper/"),
+    ):
+        hero = parsed(get(path)).xpath("//main//section[contains(@class,'catalog-landing')]")[0]
+        assert hero.xpath(".//picture//img/@src") == [prefix + "landscape.webp"], path
+        mobile = hero.xpath(".//picture/source[@media='(orientation: portrait)']/@srcset")
+        assert mobile and prefix + "portrait.webp 1080w" in mobile[0], path
+    results = parsed(get("/catalog/?brand=toyota"))
+    assert not results.xpath("//main//img[starts-with(@src,'/assets/img/catalog-brands/')]")
+    mini = parsed(get("/avto-iz-korei/mini/"))
+    assert mini.xpath("//main//a[@href='/avto-iz-korei/mini/cooper/']")
+
     # A real CSRF round trip, followed by server-side input validation. It creates no delivery.
     fresh = requests.Session()
     fresh.headers["Host"] = host
@@ -65,8 +82,15 @@ def check(origin):
     invalid = fresh.post(origin + "/api/leads/", data=payload, headers={"Accept": "application/json"}, timeout=10)
     assert home.cookies.get("csrftoken") and invalid.status_code == 400, invalid.status_code
     assert get("/catalog/page/1/", 301).headers["Location"] == "/catalog/"
+    assert get("/catalog?utm_source=legacy", 301).headers["Location"] == "/catalog/?utm_source=legacy"
+    get("/catalog/2147483647", 404)
     assert "/admin/login/" in get("/admin/", 302).headers["Location"]
-    assert get("/sitemap.xml").headers["Content-Type"].startswith("application/xml")
+    if os.environ.get("SITE_INDEXABLE") == "1":
+        assert get("/sitemap.xml").headers["Content-Type"].startswith("application/xml")
+    else:
+        get("/sitemap.xml", 404)
+    assert get("/articles/volkswagen-lamando-l-ili-audi-a3l", 301).headers["Location"] == "/blog/volkswagen-lamando-l-ili-audi-a3l/"
+    get("/_util/seo/publications.json", 404)
     assert get("/assets/css/main.css").content
     assert get("/health/").json()["status"] == "ok"
     print("Next.js: HTML, SEO, фильтры, пагинация, квиз, формы, редиректы, 404 и админка проверены.")

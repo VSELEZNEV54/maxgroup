@@ -7,12 +7,17 @@
     const slides = Array.from(panel.querySelectorAll('[data-quiz-photo]'));
     const control = panel.querySelector('[data-quiz-rotate]');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let paused = motion.matches;
+    let pauseChoice = null;
     let visible = false;
     let active = null;
     let next = 0;
     let pending = false;
+    let rotation = 0;
     let timer;
+
+    function isPaused() {
+      return pauseChoice ?? motion.matches;
+    }
 
     function onScreen() {
       return visible && !document.hidden && (desktop.matches || !section.classList.contains('is-started'));
@@ -22,10 +27,11 @@
       clearTimeout(timer);
       if (!onScreen() || !slides.length) return;
       if (!active && !pending) advance();
-      else if (!paused && !pending && slides.length > 1) timer = setTimeout(advance, 6000);
+      else if (!isPaused() && !pending && slides.length > 1) timer = setTimeout(advance, 6000);
     }
 
     function advance() {
+      const turn = rotation;
       const template = slides[next];
       let figure = template.nextElementSibling;
       if (!figure?.matches('figure')) {
@@ -36,7 +42,11 @@
       pending = true;
       function ready() {
         pending = false;
-        if (image.naturalWidth) {
+        if (!image.naturalWidth) {
+          slides.splice(next, 1);
+          figure.remove();
+          if (next >= slides.length) next = 0;
+        } else if (onScreen() && (!active || (turn === rotation && !isPaused()))) {
           if (figure.dataset.quoteUntil && Date.now() >= Number(figure.dataset.quoteUntil)) {
             figure.querySelector('[data-quiz-price]').textContent = 'Стоимость под ключ по запросу';
           }
@@ -45,10 +55,6 @@
           active = figure;
           panel.firstElementChild.setAttribute('aria-hidden', 'true');
           next = (next + 1) % slides.length;
-        } else {
-          slides.splice(next, 1);
-          figure.remove();
-          if (next >= slides.length) next = 0;
         }
         control.hidden = slides.length < 2;
         schedule();
@@ -62,17 +68,24 @@
       }
     }
 
-    function setPaused(value) {
-      paused = value;
-      control.classList.toggle('is-paused', value);
-      control.setAttribute('aria-label', value ? 'Включить смену фото' : 'Приостановить смену фото');
+    function syncPause() {
+      rotation += 1;
+      const paused = isPaused();
+      control.classList.toggle('is-paused', paused);
+      control.setAttribute('aria-label', paused ? 'Включить смену фото' : 'Приостановить смену фото');
       schedule();
     }
-    control.addEventListener('click', () => setPaused(!paused));
-    motion.addEventListener('change', () => setPaused(motion.matches));
+    control.addEventListener('click', () => {
+      pauseChoice = !isPaused();
+      syncPause();
+    });
+    motion.addEventListener('change', () => {
+      if (motion.matches && pauseChoice === false) pauseChoice = null;
+      syncPause();
+    });
     desktop.addEventListener('change', schedule);
     document.addEventListener('visibilitychange', schedule);
-    setPaused(paused);
+    syncPause();
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
@@ -112,6 +125,7 @@
     questions.inert = true;
     start.addEventListener('click', function (event) {
       if (section.classList.contains('is-started')) return;
+      if (form.elements.cta) form.elements.cta.value = start.textContent.trim();
       section.classList.toggle('quiz-motion', event.detail > 0);
       section.classList.add('is-started');
       syncGallery();

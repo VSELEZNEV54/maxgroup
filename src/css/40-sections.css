@@ -4,6 +4,54 @@
 
 /* --- Первый экран с видео ------------------------------------------------------ */
 
+.site-loader {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-4);
+  background: var(--ink);
+  color: var(--on-dark);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast);
+}
+.site-loader.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.site-loader svg { display: block; width: 142px; height: auto; }
+.site-loader .logo__mark { color: inherit; }
+.site-loader__track {
+  width: 72px;
+  height: 2px;
+  border-radius: var(--r-full);
+  background: var(--ink-line-2);
+  overflow: hidden;
+}
+.site-loader__track::before {
+  content: '';
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-on-dark);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-loader.is-visible .site-loader__track::before { animation: site-loader-progress 1s var(--ease-inout) infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-loader { transition: none; }
+}
+@keyframes site-loader-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(210%); }
+}
+
 .hero {
   position: relative;
   isolation: isolate;
@@ -78,6 +126,20 @@
   gap: 12px 24px;
 }
 
+.hero__meta-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.hero__video-toggle {
+  width: 44px;
+  height: 44px;
+  border-color: var(--ink-line-2);
+  background: rgba(10, 12, 15, 0.48);
+}
+
 /* мелкие метки лежат на небе первого кадра — светлее, чем на ровном темном фоне */
 .hero__meta .label {
   color: rgba(255, 255, 255, 0.84);
@@ -146,7 +208,7 @@
   .hero { min-height: max(600px, 100svh); }
   .hero__main { padding-bottom: 0; }
   .hero__actions .btn { flex: 1 1 100%; }
-  .hero__meta .label:nth-child(2) { display: none; }
+  .hero__meta-note { display: none; }
 }
 
 /* --- Лента марок ---------------------------------------------------------------- */
@@ -243,7 +305,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 70% center;
-  transition: transform 1.4s var(--ease-out), opacity var(--dur-slow) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
   opacity: 0.92;
 }
 
@@ -254,9 +316,8 @@
   background: linear-gradient(180deg, rgba(10, 12, 15, 0.55) 0%, rgba(10, 12, 15, 0) 40%, rgba(10, 12, 15, 0.2) 60%, rgba(10, 12, 15, 0.88) 100%);
 }
 
-.svc:hover .svc__bg img {
-  transform: scale(1.05);
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .svc:hover .svc__bg img { transform: scale(1.025); opacity: 1; }
 }
 
 .svc__top {
@@ -490,11 +551,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.reel:hover .reel__media img {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .reel:hover .reel__media img { transform: scale(1.025); }
 }
 
 .reel__play {
@@ -552,7 +613,7 @@
   gap: 12px;
   padding: 15px 0;
   border-bottom: 1px solid var(--line);
-  transition: padding var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .city-row__name {
@@ -576,7 +637,6 @@
 }
 
 .city-row:hover {
-  padding-left: 10px;
   color: var(--accent);
 }
 
@@ -629,11 +689,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.post:hover .post__media img {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .post:hover .post__media img { transform: scale(1.025); }
 }
 
 .post__body {
@@ -799,11 +859,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--dur-scene) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.tile--photo:hover .tile__media img {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tile--photo:hover .tile__media img { transform: scale(1.025); }
 }
 
 .tile--photo .tile__body {
@@ -842,6 +902,7 @@
 
 /* фото растягивается до 960px (в рамках экрана), а не остается в натуральном размере меньше, чем в галерее */
 .lightbox__img {
+  grid-area: 1 / 1;
   width: min(100%, 960px, calc((100dvh - 112px) * 4 / 3));
   height: auto;
   max-width: 100%;
@@ -893,11 +954,33 @@
   right: clamp(8px, 2vw, 24px);
 }
 
-.lightbox__count {
+.lightbox__status {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  text-align: center;
+}
+
+.lightbox__img[hidden] ~ .lightbox__status { align-self: center; }
+
+.lightbox__meta {
   position: absolute;
   left: 50%;
   bottom: 20px;
   transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px var(--sp-2);
+  width: max-content;
+  max-width: calc(100% - 112px);
+  font-size: var(--fs-sm);
+}
+
+.lightbox__count {
   color: var(--on-dark-2);
 }
 

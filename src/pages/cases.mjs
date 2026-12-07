@@ -108,7 +108,7 @@ function catalogMatch(ctx, c) {
     const brands = [];
     for (const name of c.name.split(/\s+и\s+/)) {
       const t = tokens(name);
-      for (const b of ctx.brands.filter(scope)) {
+      for (const b of ctx.brands.filter((b) => b.count > 0 && scope(b))) {
         const rest = afterBrand(t, b.name);
         if (!rest) continue;
         if (!brands.includes(b)) brands.push(b);

@@ -21,10 +21,17 @@ FIELDS = {"country": "country", "brand": "brand", "model": "model",
           "age": "attributes__ageCat"}
 SORTS = {"popular": "-popular", "price-asc": "amount", "price-desc": "-amount", "grade-desc": "-grade",
          "grade-asc": "grade", "year-desc": "-year", "mileage-asc": "mileage"}
+COUNTRIES = {"avto-iz-yaponii": "japan", "avto-iz-korei": "korea", "avto-iz-kitaya": "china"}
 
 
 def published_lots():
     return CarLot.objects.filter(available=True, source_present=True, parent__live=True, parent__source_present=True)
+
+
+def catalog_lots():
+    from backend.website.models import SitePage
+    return published_lots().filter(parent__in=SitePage.objects.public()).filter(
+        ~Q(source="model-offers") | Q(attributes__expiresAt__gt=int(time() * 1000)))
 
 
 def apply_quiz_prices(doc):
@@ -35,7 +42,7 @@ def apply_quiz_prices(doc):
     quotes = cache.get_many("quiz-quote:" + k for k in keys) if keys else {}
     ids = {s.get("data-quote-lot") for s in slides if s.get("data-quote-lot")}
     lots = dict(published_lots().filter(source="snapshot", external_id__in=ids, partial=False).values_list(
-        "external_id", Coalesce("editor_price", "price"))) if ids else {}
+        "external_id", Coalesce("editor_price", "rule_price", "price"))) if ids else {}
     now = int(time() * 1000)
     for template in slides:
         figure = template.find("figure")
@@ -57,7 +64,7 @@ def apply_quiz_prices(doc):
 
 def quiz_inventory():
     rows = list(published_lots().exclude(source="model-offers").order_by().values(
-        "brand", "model", "country", "mileage", amount=Coalesce("editor_price", "price"),
+        "brand", "model", "country", "mileage", amount=Coalesce("editor_price", "rule_price", "price"),
         body=F("attributes__body"), age=F("attributes__ageCat"),
         brandName=F("attributes__brand"), modelName=F("attributes__model")))
     for row in rows:
@@ -65,33 +72,35 @@ def quiz_inventory():
     return rows
 
 
-def scoped_lots(page, ids, model_profile=None):
-    qs = published_lots()
-    if model_profile:
-        return qs.filter(source="model-offers", parent__source_path=model_profile, attributes__expiresAt__gt=int(time() * 1000))
-    qs = qs.exclude(source="model-offers")
+def scoped_lots(page, ids, params, model_profile=None):
+    qs = catalog_lots()
+    if model_profile and "brand" not in params and "model" not in params:
+        return qs.filter(source="model-offers", parent__source_path=model_profile)
     if page.kind == "catalog" and page.source_path == "/catalog/":
         return qs
-    parts = page.source_path.strip("/").split("/")
-    countries = {"avto-iz-yaponii": "japan", "avto-iz-korei": "korea", "avto-iz-kitaya": "china"}
-    if page.kind in ("country", "brand", "model") and parts[0] in countries:
-        qs = qs.filter(country=countries[parts[0]])
-        if len(parts) >= 2:
+    parts = (model_profile or page.source_path).strip("/").split("/")
+    if (model_profile or page.kind in ("country", "brand", "model")) and parts[0] in COUNTRIES:
+        qs = qs.filter(country=COUNTRIES[parts[0]])
+        if len(parts) >= 2 and "brand" not in params:
             qs = qs.filter(brand=parts[1])
-        if len(parts) >= 3:
+        if len(parts) >= 3 and "brand" not in params and "model" not in params:
             qs = qs.filter(model=parts[2])
         return qs
     return qs.filter(external_id__in=ids)
 
 
 def filtered(qs, params):
-    qs = qs.annotate(amount=Coalesce("editor_price", "price"))
+    qs = qs.annotate(amount=Coalesce("editor_price", "rule_price", "price"))
     generation = params.get("generation")
     if generation:
         qs = qs.filter(Q(attributes__generationKey=generation) | Q(attributes__generation=generation))
     for field, column in FIELDS.items():
         val = params.get(field, "")
         if val:
+            if field == "model" and "@" in val:
+                slug, _, country = val.partition("@")
+                qs = qs.filter(country=country)
+                val = slug
             values = val.split("|")[:20] if field == "body" else [val]
             qs = qs.filter(**{column + "__in": values})
     for field, col in (("price", "amount"), ("year", "year"), ("mileage", "mileage"), ("hp", "attributes__engine__powerHp")):
@@ -125,7 +134,7 @@ def lot_url(lot):
     return lot.parent.get_url().rstrip("/") + "/" + lot.slug + "/"
 
 
-def rank_vehicle_options(make, model, facets, country, brand):
+def rank_vehicle_options(make, model, facets, country, brand, *, include_profiles=False):
     totals = {"brand": Counter(), "model": Counter()}
     for row in facets:
         if country and row["country"] != country:
@@ -134,15 +143,15 @@ def rank_vehicle_options(make, model, facets, country, brand):
         totals["brand"][row["brand"]] += n
         if not brand or row["brand"] == brand:
             totals["model"][row["model"]] += n
-    paths = model.xpath("./option/@data-profile")
-    profiles = dict(published_lots().filter(source="model-offers", parent__source_path__in=paths,
-                    attributes__expiresAt__gt=int(time() * 1000)).order_by()
-                    .values_list("parent__source_path").annotate(total=Count("pk")))
+            totals["model"][row["model"] + "@" + row["country"]] += n
+    paths = [] if include_profiles else model.xpath("./option/@data-profile")
+    profiles = dict(catalog_lots().filter(source="model-offers", parent__source_path__in=paths).order_by()
+                    .values_list("parent__source_path").annotate(total=Count("pk"))) if paths else {}
     for key, select in (("brand", make), ("model", model)):
         options = [o for o in select.findall("option") if o.get("value")]
         for option in options:
             path = option.get("data-profile")
-            n = profiles.get(path, 0) if path else totals[key][option.get("value")]
+            n = profiles[path] if path in profiles else totals[key][option.get("value")]
             option.set("data-count", str(n))
             option.set("label", f"{option.text} ({n})")
             option.attrib.pop("data-until", None)
@@ -152,7 +161,7 @@ def rank_vehicle_options(make, model, facets, country, brand):
 
 def prepare_filter_fields(section, form, qs, params):
     market = form.get("data-facet-market")
-    facet_lots = published_lots().exclude(source="model-offers").filter(country=market) if market else qs
+    facet_lots = catalog_lots().filter(country=market) if market else qs
     facets = list(facet_lots.order_by().values("country", "brand", "model").annotate(count=Count("pk")))
     form.set("data-facets", json.dumps(facets, separators=(",", ":")))
     # Подготовить список также для HTML-формы без JavaScript.
@@ -160,9 +169,10 @@ def prepare_filter_fields(section, form, qs, params):
     library = json.loads(source.text) if source is not None else {}
     make = first(form, ".//select[@data-filter='brand']")
     model = first(form, ".//select[@data-filter='model']")
-    selected_brand = params.get("brand") or make.get("data-default", "")
+    default_brand = make.get("data-default", "")
+    selected_brand = params.get("brand", default_brand)
     brand_slug = selected_brand
-    model_slug = params.get("model") or model.get("data-default", "")
+    model_slug = params.get("model", model.get("data-default", "")).partition("@")[0]
     if not brand_slug and model_slug:
         brands = {f["brand"] for f in facets if f["model"] == model_slug}
         if len(brands) == 1:
@@ -207,13 +217,13 @@ def prepare_filter_fields(section, form, qs, params):
                 if parent_url:
                     target_params = {"brand": val} if key == "brand" else {"brand": scope_brand, "model": val}
                     option.set("data-url", parent_url + "?" + urlencode(target_params))
-    rank_vehicle_options(make, model, facets, params.get("country"), selected_brand)
+    rank_vehicle_options(make, model, facets, params.get("country"), selected_brand, include_profiles=True)
 
 
 def apply_listing(doc, page, request, number, *, content_blocks=None):
     for search in doc.xpath("//*[@data-catalog-search]"):
         form = first(search, ".//form[@data-filters]")
-        prepare_filter_fields(search, form, published_lots().exclude(source="model-offers"), request.GET)
+        prepare_filter_fields(search, form, catalog_lots(), request.GET)
     sections = doc.xpath("//*[@data-catalog-list][.//*[@data-cars]]")
     if not sections:
         if number != 1:
@@ -222,7 +232,7 @@ def apply_listing(doc, page, request, number, *, content_blocks=None):
     for section in sections:
         grid = first(section, ".//*[@data-cars]")
         originals = {el.get("data-car"): el for el in grid.xpath("./*[@data-car]")}
-        qs = scoped_lots(page, originals, section.get("data-model-profile"))
+        qs = scoped_lots(page, originals, request.GET, section.get("data-model-profile"))
         result = filtered(qs, request.GET).select_related("parent", "cover")
         paginator = Paginator(result, 24)
         try:
@@ -254,19 +264,20 @@ def apply_listing(doc, page, request, number, *, content_blocks=None):
         prepare_filter_fields(section, form, qs, request.GET)
         for el in section.xpath(".//*[@data-results-count]"):
             el.text = car_count(paginator.count)
-        if paginator.count:
-            for head in section.xpath(".//*[@data-results-head]"):
+        for head in section.xpath(".//*[@data-results-head]"):
+            if paginator.count:
                 head.attrib.pop("hidden", None)
+            else:
+                head.set("hidden", "")
         quiz_id = section.get("data-catalog-quiz")
         if quiz_id:
             if len(selected) > 1:
                 grid.classes.add("cars-grid--duo")
             else:
                 grid.classes.discard("cars-grid--duo")
-            if selected.has_next():
-                quiz = doc.get_element_by_id(quiz_id, None)
-                if quiz is not None:
-                    quiz.getparent().remove(quiz)
+            quiz = doc.get_element_by_id(quiz_id, None)
+            if quiz is not None and selected.has_next():
+                quiz.set("hidden", "")
         for el in form.xpath(".//*[@data-filter-show]"):
             el.text = "Показать автомобили"
         for el in section.xpath(".//*[@data-cars-empty]"):
@@ -282,7 +293,7 @@ def apply_listing(doc, page, request, number, *, content_blocks=None):
         for el in section.xpath(".//*[@data-cars-more]"):
             el.getparent().remove(el)
         if paginator.num_pages > 1:
-            nav = etree.Element("nav", {"class": "btn-row", "aria-label": "Страницы каталога"})
+            nav = etree.Element("nav", {"class": "btn-row", "data-catalog-pagination": "", "aria-label": "Страницы каталога"})
             for n in paginator.get_elided_page_range(number, on_each_side=1, on_ends=1):
                 if not isinstance(n, int):
                     etree.SubElement(nav, "span").text = str(n)
@@ -312,7 +323,7 @@ def refresh_card(card, lot):
         amount.text = lot.price_text
         small = current.find("small")
         if small is not None:
-            small.text = lot.price_label
+            small.text = lot.display_price_label
     if lot.editor_name:
         title = first(card, ".//*[contains(concat(' ',@class,' '),' car__title ')]/a")
         if title is not None:

@@ -26,6 +26,8 @@
   let cur = -1;
   let finished = false;
   let autoTimer = 0;
+  let pointerChoice = null;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const goal = (name) => {
     try { if (cfg.metrika && typeof window.ym === 'function') window.ym(cfg.metrika, 'reachGoal', name); } catch (e) { /* без метрики */ }
@@ -53,7 +55,13 @@
     goal('quiz_start');
   }
 
+  function cancelAdvance() {
+    clearTimeout(autoTimer);
+    pointerChoice = null;
+  }
+
   function closeQuiz() {
+    cancelAdvance();
     body.dataset.state = 'start';
     delete body.dataset.step;
     run.hidden = true;
@@ -63,12 +71,12 @@
     $('[data-go]').focus({ preventScroll: true });
   }
 
-  function go(i, { back = false, push = true } = {}) {
-    clearTimeout(autoTimer);
+  function go(i, { pointer = false, push = true } = {}) {
+    cancelAdvance();
     if (i === cur) return;
     steps.forEach((s, j) => {
+      s.toggleAttribute('data-pointer-step', j === i && pointer);
       s.hidden = j !== i;
-      s.classList.toggle('is-back', back);
     });
     cur = i;
     body.dataset.step = steps[i].dataset.step;
@@ -76,12 +84,13 @@
 
     const isLast = i === last;
     barText.textContent = isLast ? 'Последний шаг' : `Вопрос ${i + 1} из ${questions}`;
-    bar.style.width = `${Math.round(((i + 1) / (last + 1)) * 100)}%`;
+    run.toggleAttribute('data-pointer-progress', pointer);
+    bar.style.transform = `scaleX(${(i + 1) / (last + 1)})`;
     btnNext.hidden = isLast;
     tip.textContent = steps[i].dataset.tip || '';
     updateNext();
 
-    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
     const title = $('.q-q', steps[i]);
     if (title) title.focus({ preventScroll: true });
     if (i > 0) goal(`quiz_step_${i + 1}`);
@@ -105,20 +114,23 @@
     }
   }
 
-  function next() {
+  function next({ pointer = false } = {}) {
     if (cur >= last) return;
-    if (!btnNext.disabled) go(cur + 1);
+    if (!btnNext.disabled) go(cur + 1, { pointer });
   }
 
   // кнопка «Назад» и системный жест «назад» идут через историю
-  btnBack.addEventListener('click', () => history.back());
+  btnBack.addEventListener('click', () => {
+    cancelAdvance();
+    history.back();
+  });
   window.addEventListener('popstate', (e) => {
     if (finished) return;
     const q = e.state && typeof e.state.q === 'number' ? e.state.q : null;
     if (q === null) closeQuiz();
     else {
       if (run.hidden) { body.dataset.state = 'quiz'; start.hidden = true; run.hidden = false; }
-      go(q, { back: q < cur, push: false });
+      go(q, { push: false });
     }
   });
 
@@ -128,14 +140,21 @@
     e.preventDefault();
     if (finished) { location.href = location.pathname; return; }
     if (!run.hidden) { closeQuiz(); history.pushState(null, ''); }
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    else window.scrollTo({ top: 0, behavior: motion.matches ? 'auto' : 'smooth' });
   }));
-  btnNext.addEventListener('click', next);
+  btnNext.addEventListener('click', (e) => next({ pointer: e.detail > 0 }));
 
   // --- Выбор ответов -----------------------------------------------------------------------------------
+  form.addEventListener('pointerdown', (e) => {
+    pointerChoice = e.target.closest('.q-opt, .q-msg__item')?.querySelector('input[type="radio"]') || null;
+  });
+  form.addEventListener('pointercancel', () => { pointerChoice = null; });
+
   form.addEventListener('change', (e) => {
     const input = e.target;
     const group = input.closest('[data-group]');
+    const fromPointer = pointerChoice === input;
+    cancelAdvance();
 
     // «Не важно» в множественном выборе снимает остальные цвета и наоборот
     if (group && 'multi' in group.dataset && input.checked) {
@@ -143,46 +162,43 @@
       $$('input', group).forEach((x) => { if (x !== input && ('any' in x.dataset) !== isAny) x.checked = false; });
     }
 
-    if (input.name === 'contact') chooseContact(input.value);
+    if (input.name === 'contact') chooseContact(input.value, fromPointer);
     if (input.name === 'agree' && input.checked) setInvalid($('.q-check'), false);
 
-    refreshSummary(input.name);
+    refreshSummary();
     updateNext();
 
-    // один вариант на шаге: сразу дальше
-    if (group && input.type === 'radio' && input.name !== 'contact' && cur < last) {
-      autoTimer = setTimeout(next, 360);
+    if (fromPointer && group && input.name !== 'contact' && cur < last) {
+      const originStep = cur;
+      autoTimer = setTimeout(() => {
+        if (cur === originStep && input.checked && !steps[originStep].hidden) next({ pointer: true });
+      }, 360);
     }
   });
 
   // --- Мессенджер: после выбора показываем поля, ник только для Telegram -------------------------------
-  function chooseContact(value) {
+  function chooseContact(value, fromPointer) {
     const wasHidden = fields.hidden;
+    if (wasHidden) fields.toggleAttribute('data-pointer-contact', fromPointer);
     fields.hidden = false;
     tgField.hidden = value !== 'Telegram';
     $('[data-wa-note]').hidden = value !== 'WhatsApp';
     $('.q-field__err--contact').classList.remove('is-shown');
     updateNext();
     if (wasHidden) {
-      if (matchMedia('(pointer: fine)').matches) phone.focus({ preventScroll: true });
-      fields.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+      if (fromPointer && matchMedia('(pointer: fine)').matches) phone.focus({ preventScroll: true });
+      if (fromPointer) fields.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'nearest' });
     }
   }
 
   // --- Сводка справа -----------------------------------------------------------------------------------
-  function refreshSummary(changed) {
+  function refreshSummary() {
     $$('[data-sum-val]').forEach((dd) => {
       const name = dd.dataset.sumVal;
       const val = $$(`input[name="${CSS.escape(name)}"]:checked`, form).map((x) => x.dataset.sum).join(', ');
       const row = dd.parentElement;
-      const was = row.classList.contains('is-set') ? dd.textContent : '';
       dd.textContent = val || 'не выбрано';
       row.classList.toggle('is-set', Boolean(val));
-      if (name === changed && val && val !== was) {
-        row.classList.remove('is-flash');
-        void row.offsetWidth;
-        row.classList.add('is-flash');
-      }
     });
   }
 
@@ -229,6 +245,7 @@
 
   // --- Enter -------------------------------------------------------------------------------------------
   form.addEventListener('keydown', (e) => {
+    cancelAdvance();
     if (e.key !== 'Enter' || e.isComposing || e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
     e.preventDefault();
     if (cur < last) next();
@@ -278,9 +295,14 @@
           lead.submission_id = form.elements.submission_id.value;
           lead.agree = agree;
           lead.page = location.pathname;
+          Object.assign(lead, window.maxgroupLeadVisit || {});
+          for (const key of ['form_tag', 'form_id', 'cta']) lead[key] = form.elements[key].value;
         }
         const res = await fetch(cfg.endpoint, { method: 'POST', headers, body: JSON.stringify(lead) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (form.hasAttribute('data-server-lead') && (await res.json()).accepted) {
+          form.dispatchEvent(new CustomEvent('lead:sent', { bubbles: true }));
+        }
       } else {
         console.info('[квиз] заявка (endpoint не задан, никуда не отправлена)', lead);
       }

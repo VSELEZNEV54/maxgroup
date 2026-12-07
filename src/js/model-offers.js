@@ -18,7 +18,7 @@
     if (photo.complete && !photo.naturalWidth) replaceMissingPhoto(photo);
   });
   var block = document.querySelector('[data-model-offers]');
-  if (!block) return;
+  if (!block || block.closest('[data-server-catalog]')) return;
   var expiryTimer;
   function checkExpiry() {
     clearTimeout(expiryTimer);

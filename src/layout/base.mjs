@@ -5,12 +5,14 @@ import { icon } from '../lib/icons.mjs';
 import { header, drawer, dock } from './header.mjs';
 import { footer } from './footer.mjs';
 import { modals } from './modals.mjs';
+import { logoSvg } from './logo.mjs';
 
 export function base(ctx, page, body) {
   const { site, build } = ctx;
   const v = build.version;
   const scripts = ['main', ...(page.scripts || []), 'catalog-select', 'chat'];
-  const fonts = page.brandPreview ? ['bounded-medium.woff2'] : ['inter-tight-cyrillic.woff2', 'inter-tight-latin.woff2'];
+  if (build.django && page.type !== 'notFound') scripts.push('visitor-offers');
+  const fonts = ['inter-tight-cyrillic.woff2', 'inter-tight-latin.woff2'];
   return html`<!doctype html>
 <html lang="ru" class="no-js">
   <head>
@@ -21,6 +23,7 @@ export function base(ctx, page, body) {
     <meta name="theme-color" content="${page.brandPreview ? '#0c2442' : '#0a0c0f'}">
     <meta name="format-detection" content="telephone=no">
     <link rel="icon" href="${a('img/brand/favicon.ico')}" sizes="any">
+    <link rel="icon" href="${a('img/brand/favicon-48.png')}" type="image/png" sizes="48x48">
     <link rel="icon" href="${a('img/brand/icon-192.png')}" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="${a('img/brand/apple-touch-icon.png')}">
     <link rel="manifest" href="${u('/site.webmanifest')}">
@@ -43,14 +46,22 @@ export function base(ctx, page, body) {
     <main id="main">
 ${body}
     </main>
+    ${['home', 'country'].includes(page.type) ? `<div class="site-loader" data-site-loader aria-hidden="true">
+      ${logoSvg(site.name)}
+      <span class="site-loader__track"></span>
+    </div>` : ''}
     ${footer(ctx, page)}
     ${dock(ctx, page)}
     ${modals(ctx, page)}
     <div class="toast" role="status" aria-live="polite" hidden></div>
-    <div class="cookie" id="cookie" role="dialog" aria-label="Использование cookie" hidden>
-      <p>Сайт использует cookie. Продолжая пользоваться им, вы соглашаетесь с <a href="${u('/politika-konfidencialnosti/')}">политикой конфиденциальности</a>.</p>
-      <button class="btn btn--sm" type="button" data-cookie-accept>Понятно</button>
-    </div>
+    <aside class="cookie" id="cookie" aria-label="Настройки cookies" hidden>
+      <button class="cookie__close" type="button" data-cookie-choice="necessary" aria-label="Закрыть и оставить только необходимые cookies">${icon('close')}</button>
+      <p>Cookies сохраняют настройки сайта. Это небольшие файлы в браузере. <a href="${u('/politika-konfidencialnosti/')}">Подробнее</a></p>
+      <div class="cookie__actions">
+        <button class="btn cookie__necessary" type="button" data-cookie-choice="necessary">Только необходимые</button>
+        <button class="btn btn--primary" type="button" data-cookie-choice="all" data-cookie-accept>Принять</button>
+      </div>
+    </aside>
     <script>window.__SITE__ = ${JSON.stringify({ wa: site.socials.whatsapp?.url || '', tg: site.socials.telegramManager?.url || '', phone: site.contacts.phones[0].tel })};</script>
     ${scripts.map((s) => `<script src="${a(`js/${s}.js`)}?v=${v}" defer${s === 'main' ? ` onerror="document.documentElement.className='no-js'"` : ''}></script>`)}
   </body>

@@ -14,7 +14,8 @@ export function headTags(site, page) {
   if (/\.(webp|png)$/.test(og) && fileExists('assets/' + jpg)) og = jpg;
   const ogImage = abs(site, '/assets/' + og);
   // размеры превью: мессенджеры и соцсети показывают картинку сразу, не дожидаясь ее загрузки
-  const ogSize = /\.(jpe?g|png)$/i.test(og) ? imgSize('assets/' + og) : null;
+  const ogSize = imgSize('assets/' + og);
+  const ogAlt = page.ogAlt || page.h1 || site.name;
   const robots = page.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
   const graph = [organizationLd(site), websiteLd(site), ...(page.breadcrumbs?.length ? [breadcrumbLd(site, page.breadcrumbs)] : []), ...(page.jsonld || [])].filter(Boolean);
   return [
@@ -31,12 +32,14 @@ export function headTags(site, page) {
     `<meta property="og:description" content="${esc(desc)}">`,
     `<meta property="og:url" content="${esc(canonical)}">`,
     `<meta property="og:image" content="${esc(ogImage)}">`,
+    `<meta property="og:image:alt" content="${esc(ogAlt)}">`,
     ogSize ? `<meta property="og:image:width" content="${ogSize.w}">` : '',
     ogSize ? `<meta property="og:image:height" content="${ogSize.h}">` : '',
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta name="twitter:title" content="${esc(page.ogTitle || title)}">`,
     `<meta name="twitter:description" content="${esc(desc)}">`,
     `<meta name="twitter:image" content="${esc(ogImage)}">`,
+    `<meta name="twitter:image:alt" content="${esc(ogAlt)}">`,
     page.published ? `<meta property="article:published_time" content="${page.published}">` : '',
     page.modified ? `<meta property="article:modified_time" content="${page.modified}">` : '',
     ld({ '@context': 'https://schema.org', '@graph': graph }),
@@ -56,7 +59,7 @@ export function organizationLd(site) {
     alternateName: site.altNames,
     legalName: site.legal?.fullName || site.legal?.name || undefined,
     url: abs(site, '/'),
-    logo: abs(site, '/assets/img/brand/logo.svg'),
+    logo: abs(site, '/assets/img/brand/icon-512.png'),
     image: abs(site, '/assets/' + site.ogImage),
     description: site.description,
     telephone: c.phones.map((p) => p.tel),
@@ -234,17 +237,6 @@ export function articleLd(site, { title, description, url, image, published, mod
     author: author && author.type !== 'Organization' && !/редакци/i.test(author.name || '') ? { '@type': 'Person', name: author.name, jobTitle: author.role, worksFor: { '@id': orgId(site) } } : { '@id': orgId(site) },
     publisher: { '@id': orgId(site) },
   };
-}
-
-export function reviewsLd(site, reviews) {
-  return reviews.map((r) => ({
-    '@type': 'Review',
-    itemReviewed: { '@id': orgId(site) },
-    author: { '@type': 'Person', name: r.author },
-    reviewRating: { '@type': 'Rating', ratingValue: r.rating || 5, bestRating: 5, worstRating: 1 },
-    reviewBody: r.text,
-    publisher: r.source ? { '@type': 'Organization', name: r.source } : undefined,
-  }));
 }
 
 export function videoLd(site, { name, description, thumbnail, contentUrl, uploadDate, duration }) {

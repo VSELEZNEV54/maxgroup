@@ -16,7 +16,7 @@
   "costs.vladivostok": "medium",
   "costs.companyCommissionMarket": "medium",
   "costs.maxGroupSite": "high",
-  "costs.maxGroupSite.commission.assumedTiers": "low",
+  "defaults.commissionTiers": "high",
   "restrictions": "medium",
   "delivery": "medium",
   "ev30minPower": "medium",
@@ -55,22 +55,31 @@
   },
   "vladivostokRub": 65000,
   "localLogisticsRub": 10000,
+  "commissionPriceStepRub": 1000,
   "commissionTiers": [
    {
-    "maxCarPriceRub": 3000000,
+    "maxCarPriceRub": 1700000,
     "commissionRub": 75000
    },
    {
-    "maxCarPriceRub": 4000000,
-    "commissionRub": 85000
+    "maxCarPriceRub": 3100000,
+    "commissionRub": 90000
    },
    {
-    "maxCarPriceRub": 10000000,
-    "commissionRub": 100000
+    "maxCarPriceRub": 4100000,
+    "commissionRub": 105000
    },
    {
-    "maxCarPriceRub": null,
+    "maxCarPriceRub": 5500000,
     "commissionRub": 120000
+   },
+   {
+    "maxCarPriceRub": 7000000,
+    "commissionRub": 140000
+   },
+   {
+    "maxCarPriceRub": 8000000,
+    "commissionRub": 160000
    }
   ],
   "eraGlonassRub": 0,
@@ -84,7 +93,7 @@
   "4b. Электромобили и последовательные гибриды: stp — пошлина 15% ТС + акциз (ставка × л.с. 30-мин) + НДС 22% × (ТС + пошлина + акциз).",
   "5. Таможенный сбор — customsFee.scale по ТС.",
   "6. Утильсбор = 20 000 × коэффициент из utilFee.personal (или utilFee.full, если не выполняются условия личного пользования). Мощность: ДВС — кВт ДВС; параллельный гибрид — ДВС + 30-мин электромотора; электро/последовательный — 30-мин электромоторов. Неизвестна 30-мин мощность → пик × 0,45.",
-  "7. Расходы за рубежом: по умолчанию costs.maxGroupSite (Япония 135 000 ¥; Корея 1 300 000 вон; Китай 12 000 юаней; «санкционная» Япония 400 000 ¥ + 3 000 $); рыночные альтернативы — costs.japan/korea/china. 8. Владивосток: 65 000 + 10 000 ₽ (costs.maxGroupSite) либо рыночные costs.vladivostok. 9. Комиссия: от 75 000 ₽ по стоимости автомобиля в рублях. 10. Доставка по РФ (delivery.cities).",
+  "7. Расходы за рубежом: по умолчанию costs.maxGroupSite (Япония 135 000 ¥; Корея 1 300 000 вон; Китай 12 000 юаней; «санкционная» Япония 400 000 ¥ + 3 000 $); рыночные альтернативы — costs.japan/korea/china. 8. Владивосток: 65 000 + 10 000 ₽ (costs.maxGroupSite) либо рыночные costs.vladivostok. 9. Комиссия: 75 000–160 000 ₽ по цене покупки, округленной вниз до целой тысячи рублей для выбора ступени. Свыше 8 млн ₽ в предварительном итоге используется последняя ступень, точную комиссию уточняет менеджер. 10. Доставка по РФ (delivery.cities).",
   "Итог «под ключ во Владивостоке» = цена авто + расходы за рубежом (по курсу перевода) + пошлина/СТП + таможенный сбор + утильсбор + услуги во Владивостоке + комиссия. Итог «в городе» = + доставка."
  ],
  "ets": {
@@ -2695,26 +2704,7 @@
       "carPriceRubTo": 40115200
      }
     ],
-    "assumedTiers": [
-     {
-      "maxCarPriceRub": 3000000,
-      "commissionRub": 75000
-     },
-     {
-      "maxCarPriceRub": 4000000,
-      "commissionRub": 85000
-     },
-     {
-      "maxCarPriceRub": 10000000,
-      "commissionRub": 100000
-     },
-     {
-      "maxCarPriceRub": null,
-      "commissionRub": 120000
-     }
-    ],
-    "tiersConfidence": "low",
-    "tiersNote": "Минимальная комиссия по условиям компании — 75 000 ₽. Для сумм выше минимума использованы прежние ориентиры калькулятора. В observed сохранены исторические расчеты каталога."
+    "tiersNote": "В observed сохранены исторические расчеты каталога. Шкала для новых расчетов указана в defaults.commissionTiers."
    },
    "conventions": {
     "customsValue": "цена авто + фиксированные расходы за рубежом (обе суммы по курсу ЦБ); от неё считаются таможенный сбор, 48/54% для авто до 3 лет и 15% + НДС для электромобилей",
@@ -3626,11 +3616,11 @@
      "abroadExpensesRub": 175608,
      "vladivostokRub": 65000,
      "localLogisticsRub": 10000,
-     "commissionRub": 75000,
+     "commissionRub": 90000,
      "deliveryRub": 220000,
-     "totalTurnkeyVladivostokRub": 6393823,
-     "totalTurnkeyCityRub": 6613823,
-     "withTransferMarkup": 6477362
+     "totalTurnkeyVladivostokRub": 6408823,
+     "totalTurnkeyCityRub": 6628823,
+     "withTransferMarkup": 6492362
     }
    },
    {
@@ -3673,11 +3663,11 @@
      "abroadExpensesRub": 150432,
      "vladivostokRub": 65000,
      "localLogisticsRub": 10000,
-     "commissionRub": 75000,
+     "commissionRub": 90000,
      "deliveryRub": 210000,
-     "totalTurnkeyVladivostokRub": 6414610,
-     "totalTurnkeyCityRub": 6624610,
-     "withTransferMarkup": 6505621
+     "totalTurnkeyVladivostokRub": 6429610,
+     "totalTurnkeyCityRub": 6639610,
+     "withTransferMarkup": 6520621
     }
    },
    {

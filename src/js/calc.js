@@ -11,6 +11,7 @@
   if (!core) return;
   var F = core.fmt;
   var NB = ' ';
+  var motion = root.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false };
 
   var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var ICON = {
@@ -21,7 +22,7 @@
 
   var ORDER = ['country', 'price', 'currency', 'unit', 'year', 'month', 'fuel', 'cc', 'hp', 'ehp', 'e30', 'city', 'body', 'personal', 'markup', 'view'];
   var ENGINE = ['cc', 'hp', 'ehp', 'e30'];
-  var SCOPE = { 'age-month': 'age', 'age-soon': 'age', epts: 'age' };
+  var SCOPE = { 'age-month': 'age', 'age-soon': 'age', epts: 'age', 'commission-estimate': 'price' };
 
   /** Мощность из адреса или поля: «150,5» → «150.5», не больше 9999; мусор и ноль → пустая строка */
   function decStr(v, frac) {
@@ -768,9 +769,9 @@
     viewBtns.forEach(function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.calcView === 'city' && (!form.elements.city.value || form.elements.city.value === 'vladivostok')) {
-          (form.querySelector('#calc-city-trigger') || form.elements.city).focus();
+          (form.querySelector('#calc-city-trigger') || form.elements.city).focus({ preventScroll: true });
           var card = form.elements.city.closest('.calc-card');
-          if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: motion.matches ? 'instant' : 'smooth' });
           if (window.mgToast) window.mgToast('Выберите город доставки');
           return;
         }
@@ -783,7 +784,11 @@
     if (dockEl && 'IntersectionObserver' in window) {
       var inCalc = false;
       var inResult = false;
-      var sync = function () { dockEl.classList.toggle('is-visible', inCalc && !inResult); };
+      var sync = function () {
+        var visible = inCalc && !inResult;
+        dockEl.classList.toggle('is-visible', visible);
+        dockEl.inert = !visible;
+      };
       new IntersectionObserver(function (en) { inCalc = en[en.length - 1].isIntersecting; sync(); }, { rootMargin: '-80px 0px -25% 0px' }).observe(form);
       var resEl = $('[data-calc-result]', rootEl);
       if (resEl) new IntersectionObserver(function (en) { inResult = en[en.length - 1].isIntersecting; sync(); }, { rootMargin: '0px 0px -120px 0px' }).observe(resEl);
@@ -831,9 +836,11 @@
         if (k === 'total') setText(el, r.ok ? '≈ ' + view.total(r, 'vl') : 'нет данных');
         if (k === 'legend') setHtml(el, view.legend(r, 'vl'));
         if (k === 'note') {
-          var w = '';
-          for (var i = 0; i < r.warnings.length; i++) if (r.warnings[i].level === 'warn') { w = r.warnings[i].code === 'age-month' ? 'Год пограничный: в подробном расчете укажите месяц выпуска.' : ''; if (w) break; }
-          if (!r.ok) w = '';
+          var commissionWarning = r.warnings.find(function (warning) { return warning.code === 'commission-estimate'; });
+          var w = r.ok && commissionWarning ? commissionWarning.text : '';
+          if (r.ok && !w && r.warnings.some(function (warning) { return warning.code === 'age-month'; })) {
+            w = 'Год пограничный: в подробном расчете укажите месяц выпуска.';
+          }
           setText(el, w || (r.ok ? r.age.name + (r.age.cat === '3to5' ? ', проходной' : '') + ' · ' + (r.util.pref ? 'льготный утильсбор ' + F.rub(r.util.rub) : 'утильсбор ' + F.rub(r.util.rub)) : view.need(r)));
           el.classList.toggle('is-warn', !!w);
         }

@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync, statSync, lstatSync, renameSync, symlinkSync, copyFileSync, utimesSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
-import { ROOT, setMode, setBase, setCurrent, abs, u } from './src/lib/core.mjs';
+import { ROOT, setMode, setBase, setCurrent, abs, esc, u } from './src/lib/core.mjs';
 import { site } from './src/data/site.mjs';
 import { chatGuide } from './src/data/chat.mjs';
 import { loadContext } from './src/data/index.mjs';
@@ -76,22 +76,9 @@ const version = createHash('sha1').update(cssMin + jsFiles.map((f) => readFileSy
 // Даты — по владивостокскому времени: toISOString() даёт UTC, и ночная сборка получала вчерашнее число.
 const dayVl = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vladivostok' }).format(d);
 const today = dayVl(new Date());
-// Дата содержимого для lastmod в sitemap.xml — последнее изменение исходников (данные, тексты, шаблоны), а не момент сборки:
-// lastmod, который меняется у всех страниц при каждой сборке, поисковики перестают учитывать.
-function latestMtime(dir) {
-  let max = 0;
-  if (!existsSync(dir)) return max;
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith('.') || / \d+(\.[a-z0-9]+)?$/i.test(e.name)) continue;
-    const full = join(dir, e.name);
-    max = Math.max(max, e.isDirectory() ? latestMtime(full) : statSync(full).mtimeMs);
-  }
-  return max;
-}
-const contentMs = Math.max(...['data', 'content', 'src'].map((d) => latestMtime(join(ROOT, d))));
-const contentDate = contentMs ? dayVl(new Date(contentMs)) : today;
 const homeBrandPreview = process.env.MAXGROUP_HOME_BRAND_PREVIEW === '1';
-const ctx = loadContext({ version, date: today, contentDate, year: Number(today.slice(0, 4)), local, base: basePath, noindex, homeBrandPreview, homeDemo: args.has('--home-demo') });
+const django = args.has('--django');
+const ctx = loadContext({ version, date: today, year: Number(today.slice(0, 4)), local, base: basePath, noindex, django, homeBrandPreview, homeDemo: args.has('--home-demo') });
 const { pages, problems } = await collectPages(ctx);
 
 // --- запись ---------------------------------------------------------------------------------
@@ -157,19 +144,30 @@ for (const page of pages) {
 }
 
 // Контракт миграции для Django. В статическую демонстрационную сборку не попадает.
-if (args.has('--django')) {
+if (django) {
   write('source-manifest.json', JSON.stringify({
     version: 1,
     origin: site.url,
     phone: site.contacts.phones[0],
+    legacyRedirects: JSON.parse(readFileSync(join(ROOT, 'data/source/legacy-redirects.json'), 'utf8')),
     pages: rendered.map(({ page: p }) => ({
       path: p.url, kind: p.type, heading: noYo(p.h1 || p.title),
       indexable: !p.noindex && p.type !== 'notFound',
+      ...(p.canonical ? { canonical: p.canonical } : {}),
+    })),
+    seoVersions: Object.fromEntries(rendered.filter(({ page }) => !page.noindex).map(({ page, html: doc }) => {
+      const content = doc.match(/<main\b[\s\S]*?<\/main>/)?.[0] || '';
+      const graph = doc.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '';
+      const version = createHash('sha256').update(JSON.stringify([
+        page.title, page.description, page.ogImage, graph,
+        content.replace(/\?v=[a-f\d]{8}(?=["&])/g, '').replace(/ data-(?:quote-until|offer-until)="[^"]*"/g, ''),
+      ])).digest('hex');
+      return [page.url, version];
     })),
     cars: [...ctx.cars, ...ctx.popularModels.flatMap((entry) => entry.offers.cars.map((offer) => ({
       ...offerVehicle(entry, offer), importProvider: 'model-offers', checkedAt: entry.offers.checkedAt,
       expiresAt: Date.parse(freshUntil(entry.offers.checkedAt)),
-      photos: [cachedOfferPhoto(offer.id) ? '/model-media/' + offer.id + '.webp' : '/' + entry.photo.src],
+      photos: [cachedOfferPhoto(offer.id) ? '/model-media/' + offer.id + '.webp' : offer.photo || '/' + entry.photo.src],
     })))],
   }));
 }
@@ -220,35 +218,32 @@ const sitemap =
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` +
   indexable
     .map((p) => {
-      const images = (p.images || []).slice(0, 8).map((i) => `    <image:image><image:loc>${abs(ctx.site, '/' + i.replace(/^\//, ''))}</image:loc></image:image>`).join('\n');
-      return `  <url>\n    <loc>${abs(ctx.site, p.url)}</loc>\n    <lastmod>${p.modified || p.lastmod || contentDate}</lastmod>\n    <changefreq>${p.changefreq || 'weekly'}</changefreq>\n    <priority>${(p.priority ?? 0.6).toFixed(1)}</priority>${images ? '\n' + images : ''}\n  </url>`;
+      const images = [...new Set(p.images || [])].slice(0, 8).map((i) => `    <image:image><image:loc>${esc(abs(ctx.site, '/' + i.replace(/^\//, '')))}</image:loc></image:image>`);
+      const modified = p.modified || p.lastmod || p.published;
+      return [
+        '  <url>', `    <loc>${esc(abs(ctx.site, p.url))}</loc>`,
+        ...(modified ? [`    <lastmod>${esc(modified)}</lastmod>`] : []), ...images, '  </url>',
+      ].join('\n');
     })
     .join('\n') +
   `\n</urlset>\n`;
-write('sitemap.xml', sitemap);
+if (!noindex) write('sitemap.xml', sitemap);
 
 write(
   'robots.txt',
   noindex
-    ? ['# Демонстрационная копия сайта: закрыта от индексации. Боевой robots.txt создаёт обычная сборка — node build.mjs', 'User-agent: *', 'Disallow: /', ''].join('\n')
+    ? ['# Демо: запрет индексации в meta robots.', 'User-agent: *', 'Allow: /', ''].join('\n')
     : [
-        // рекламные метки (utm, yclid, gclid) не закрываем: на таких адресах робот должен увидеть canonical;
-        // для Яндекса они склеиваются через Clean-param
         'User-agent: *',
         'Allow: /',
-        'Disallow: /*?sort=',
-        'Disallow: /*&sort=',
+        'Disallow: /admin/',
+        'Disallow: /api/',
         '',
         'User-agent: Yandex',
         'Allow: /',
+        'Disallow: /admin/',
+        'Disallow: /api/',
         'Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&gclid&from',
-        // параметры клиентских фильтров каталога и калькулятора не создают новых страниц
-        'Clean-param: country&brand&model&price-max&price-min&year-min&year-max&mileage-max&hp-max&body&fuel&drive&sort /catalog/',
-        'Clean-param: country&brand&model&price-max&year-min&body&fuel&drive&hp-max&sort /podborki/',
-        'Clean-param: brand&model&price-max&year-min&body&fuel&drive&hp-max&sort /avto-iz-yaponii/',
-        'Clean-param: brand&model&price-max&year-min&body&fuel&drive&hp-max&sort /avto-iz-korei/',
-        'Clean-param: brand&model&price-max&year-min&body&fuel&drive&hp-max&sort /avto-iz-kitaya/',
-        'Clean-param: country&price&year&month&fuel&cc&hp&ehp&e30&city&body&personal&markup&view&ref /kalkulyator/',
         '',
         `Sitemap: ${abs(ctx.site, '/sitemap.xml')}`,
         '',

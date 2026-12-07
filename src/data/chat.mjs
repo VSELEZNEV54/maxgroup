@@ -1,14 +1,18 @@
-import { price, priceShort } from '../lib/core.mjs';
+import { price } from '../lib/core.mjs';
 import { R } from '../routes.mjs';
 
 // Ответы, ссылки и тарифы берутся из того же выпуска, что и страницы сайта.
 export function chatGuide(ctx) {
-  const tiers = ctx.calc.defaults.commissionTiers;
+  const { commissionTiers: tiers, commissionPriceStepRub: step = 1 } = ctx.calc.defaults;
+  const last = tiers.at(-1);
   const fees = tiers.map(({ maxCarPriceRub: max, commissionRub }, i) => {
     const lower = i ? tiers[i - 1].maxCarPriceRub : 0;
-    const range = max === null ? 'Свыше ' + priceShort(lower) : (i ? 'Свыше ' + priceShort(lower) + ' и до ' : 'До ') + priceShort(max);
+    const range = max === null ? 'Свыше ' + price(lower) : (i ? 'От ' + price(lower + step) + ' до ' : 'До ') + price(max);
     return range + ' — ' + price(commissionRub);
   });
+  if (last.maxCarPriceRub !== null) {
+    fees.push('Свыше ' + price(last.maxCarPriceRub) + ' точную комиссию уточнит менеджер. Ориентир — ' + price(last.commissionRub) + '.');
+  }
   const topics = [
     ['commission', 'Какая комиссия компании?', 'комиссия вознаграждение услуги компании', 'Комиссия зависит от цены покупки автомобиля.\n' + fees.join('\n'), R.calculator + '#komissiya', 'Шкала комиссии'],
     ['delivery', 'Сколько стоит доставка?', 'доставка автовоз железная дорога города сроки перевозка', 'Из Владивостока машину можно отправить автовозом или по железной дороге. Стоимость зависит от города и типа кузова. Какой город вас интересует?', R.delivery + '#goroda', 'Города и тарифы'],

@@ -68,16 +68,24 @@ export function crumbs(items) {
  * Шапка внутренней страницы: крошки + H1 + лид + действия.
  * @param {object} o {crumbs, label, h1 (HTML), lead, actions (HTML), side (HTML), dark, photo (путь), kv: [{k,v}]}
  */
-export function pageHead({ crumbs: cr, label: lbl, h1, lead, actions, side, dark, photo, photoAlt = '', video, kv, single, cls, lightSide = false, mainActions }) {
+export function pageHead({ crumbs: cr, label: lbl, h1, lead, actions, side, dark, photo, photoAlt = '', mobilePhoto, video, kv, single, cls, lightSide = false, mainActions }) {
   const kvHtml = kv?.length
     ? `<dl class="kv">${kv.map((x) => `<div class="kv__item"><dt>${esc(x.k)}</dt><dd>${x.v}</dd></div>`).join('')}</dl>`
     : '';
   const hasSide = Boolean(side || actions || kvHtml) && !single;
+  const cover = img({ src: photo, alt: photoAlt, priority: true, sizes: '100vw' });
+  const portraitSrc = mobilePhoto
+    ? [480, 800].map((w) => a(mobilePhoto.replace('.webp', '-' + w + '.webp')) + ' ' + w + 'w')
+      .concat(a(mobilePhoto) + ' 1080w').join(', ')
+    : video?.mobilePoster && a(video.mobilePoster);
   return html`
     <section class="${cx('page-head', (dark || photo) && 'page-head--dark', (dark || photo) && !lightSide && 'on-dark', photo && 'page-head--photo', cls)}">
       ${photo ? html`<div class="${cx('page-head__bg', video && 'hero__media')}"${video ? ' data-hero-video' : ''}>
-        ${img({ src: photo, alt: photoAlt, priority: true, sizes: '100vw' })}
-        ${video ? `<video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-src="${a(video.desktop)}" data-src-mobile="${a(video.mobile)}"></video>` : ''}
+        ${portraitSrc ? html`<picture>
+          <source media="(orientation: portrait)" srcset="${portraitSrc}"${mobilePhoto ? ' sizes="100vw"' : ''}>
+          ${cover}
+        </picture>` : cover}
+        ${video ? `<video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-src="${a(video.desktop)}"${video.mobile ? ` data-src-mobile="${a(video.mobile)}"` : ''}></video>` : ''}
       </div>` : ''}
       <div class="container">
         ${cr ? crumbs(cr) : ''}

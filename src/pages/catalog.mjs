@@ -3,9 +3,10 @@ import { includeModelProfiles } from '../components/catalog-filters.mjs';
 import { html, esc, u, abs, price, priceShort, count, typo, groupBy } from '../lib/core.mjs';
 import { faqLd, itemListLd, aggregateOfferLd } from '../lib/seo.mjs';
 import { icon, label, duo, btn, more, reveal, sectionHead, faqList, chips, caseCard, ctaBand, seoText, linkBlock, card, rail, railNav, note } from '../components/ui.mjs';
-import { carsBlock, catalogLandingHead, directoryFilters, popularModelCard, modelsPriceTable, yearsPriceTable, priceParts, countryCompare, brandTiles, fromPrice, fromShort } from '../components/catalog.mjs';
+import { carsBlock, catalogLandingHead, catalogOrderHeadline, directoryFilters, popularModelCard, modelsPriceTable, yearsPriceTable, priceParts, countryCompare, brandTiles, fromPrice, fromShort } from '../components/catalog.mjs';
 import { miniCalcSection } from '../components/calc.mjs';
 import { R } from '../routes.mjs';
+import { brandPhoto, modelPhoto } from '../data/catalog-photos.mjs';
 
 const HOME = { name: 'Главная', url: R.home };
 const CATALOG = { name: 'Каталог', url: R.catalog };
@@ -230,12 +231,13 @@ function hubPage(ctx) {
   const withExamples = [...ctx.models].sort((x, y) => y.count - x.count).slice(0, 15);
   const all = ctx.priceStats(cars);
   const pw = priceWords(all, ctx.build.year);
+  const h1 = catalogOrderHeadline('Авто', 'из Азии');
   return {
     url: R.catalog,
     type: 'catalog',
     title: fitTitle(`Каталог авто из Японии, Кореи и Китая | цены ${ctx.build.year} под ключ`, 'Каталог авто из Японии, Кореи и Китая | цены под ключ'),
     description: `Каталог авто под заказ из Японии, Кореи и Китая: ${count(cars.length, ['пример', 'примера', 'примеров'])}, ${pw.d.replace('цены под ключ', 'цены под ключ во Владивостоке')}. Фильтр по стране, марке, бюджету и мощности.`,
-    h1: 'Каталог автомобилей из Азии',
+    h1,
     breadcrumbs: [HOME, CATALOG],
     headerOver: true,
     scripts: ['catalog', 'quiz'],
@@ -246,8 +248,8 @@ function hubPage(ctx) {
     render: () => html`
     ${catalogLandingHead({
       crumbs: [HOME, CATALOG],
-      h1: duo('Каталог автомобилей', 'из Японии, Кореи и Китая'),
-      lead: 'Сравните автомобили по пробегу, состоянию и цене во Владивостоке.',
+      h1: typo(h1),
+      lead: 'Сравните автомобили по пробегу, состоянию и цене во Владивостоке. До покупки покажем смету с каждым платежом.',
     })}
     ${carsBlock(ctx, cars, { scope: includeModelProfiles(ctx, cars), quizFilters: true })}
     <section class="section section--white">
@@ -287,6 +289,13 @@ function hubPage(ctx) {
 
 // --- страна -------------------------------------------------------------------------------------
 
+function countryVideoPreload({ poster, mobilePoster }) {
+  return [
+    { href: poster, as: 'image', type: 'image/webp', media: '(orientation: landscape)' },
+    { href: mobilePoster, as: 'image', type: 'image/webp', media: '(orientation: portrait)' },
+  ];
+}
+
 function countryPage(ctx, cn) {
   const cars = ctx.cars.filter((x) => x.country === cn.slug);
   const brands = ctx.brandsOf(cn.slug);
@@ -294,7 +303,7 @@ function countryPage(ctx, cn) {
   const c = ctx.content.countries?.[cn.slug] || {};
   const faq = c.faq || [];
   const pw = priceWords(ctx.priceStats(cars), ctx.build.year);
-  const headline = `Авто ${cn.from} под заказ с доставкой${cn.slug === 'japan' ? ' за 25 дней' : ''}`;
+  const headline = catalogOrderHeadline('Авто', cn.from);
   const cases = ctx.cases.filter((x) => x.countrySlug === cn.slug);
   const crumbsList = [HOME, CATALOG, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }];
   return {
@@ -305,6 +314,7 @@ function countryPage(ctx, cn) {
     h1: headline,
     breadcrumbs: crumbsList,
     headerOver: true,
+    preload: countryVideoPreload(cn.landingVideo),
     scripts: ['catalog', 'quiz', 'calc-core', 'calc'],
     priority: 0.9,
     changefreq: 'daily',
@@ -317,10 +327,12 @@ function countryPage(ctx, cn) {
       lead: {
         japan: 'Подберём авто под ваш бюджет и доставим до Владивостока за 25 дней. Затем отправим в ваш город.',
         korea: 'Проверим историю и пробег автомобиля в Корее, рассчитаем стоимость под ключ во Владивостоке и доставку в ваш город.',
-        china: 'Подберём автомобиль у китайских дилеров, проверим комплектацию и состояние. Рассчитаем цену под ключ с доставкой в ваш город.',
+        china: 'Проверим автомобиль у китайского дилера и доставим до Владивостока. Рассчитаем отправку в ваш город.',
       }[cn.slug],
     })}
-    ${carsBlock(ctx, cars, { scope: includeModelProfiles(ctx, cars, cn.slug), country: cn.slug,
+    ${carsBlock(ctx, cars, { scope: includeModelProfiles(ctx, cars, cn.slug, {
+      brands: brands.map((brand) => ({ value: brand.slug, name: brand.name, landingPage: brand.url })),
+    }), country: cn.slug,
       heading: `Автомобили ${cn.from} в каталоге`, subject: `Подбор авто ${cn.from}` })}
     ${c.advantages?.length
       ? html`
@@ -399,33 +411,41 @@ function brandPage(ctx, b) {
   const cases = ctx.cases.filter((x) => new RegExp(`^${b.name}\\b`, 'i').test(x.name));
   const pw = priceWords(b, ctx.build.year);
   const head = `${b.name} ${cn.from} под заказ`;
-  const modelNames = (n) => b.models.slice(0, n).map((m) => m.name).join(', ');
+  const h1 = catalogOrderHeadline(b.name, cn.from);
+  const profiles = (b.profiles || []).filter((p) => !b.cars.length || !b.models.some((m) => m.url === p.url));
+  const modelLinks = b.modelLinks;
+  const modelNames = (n) => modelLinks.slice(0, n).map((m) => m.name).join(', ');
   const descs = [5, 4, 3, 2].map((n) => `${head}: ${count(b.count, varWord)} в каталоге, ${pw.d}. Модели: ${modelNames(n)}. Доставка и растаможка во Владивостоке.`);
   return {
     url: b.url,
     type: 'brand',
     title: fitTitle(`${head} | ${pw.t1}`, `${head} | ${pw.t2}`, `${head} | цены ${ctx.build.year}`),
-    description: descs.find((d) => d.length <= 165) || `${head}: ${count(b.count, varWord)} в каталоге, ${pw.d}. Доставка и растаможка во Владивостоке.`,
-    h1: head,
+    description: !b.cars.length ? `${head}. ${modelNames(3)} в каталоге Макс Групп. Комплектации, предложения и подбор автомобиля с доставкой во Владивосток.`
+      : descs.find((d) => d.length <= 165) || `${head}: ${count(b.count, varWord)} в каталоге, ${pw.d}. Доставка и растаможка во Владивостоке.`,
+    h1,
     breadcrumbs: crumbsList,
     headerOver: true,
     scripts: ['catalog', 'quiz'],
     priority: 0.8,
-    images: images(b.cars),
-    ogImage: ogOf(b.cars),
-    jsonld: [itemListLd(ctx.site, `${b.name} ${cn.from}`, b.cars.map((x) => ({ url: x.url, name: x.titleYear }))), faqLd(faq)].filter(Boolean),
+    images: b.cars.length ? images(b.cars) : profiles.map((p) => p.photo.src),
+    ogImage: ogOf(b.cars) || profiles[0]?.photo.src,
+    jsonld: [itemListLd(ctx.site, `${b.name} ${cn.from}`, b.cars.length
+      ? b.cars.map((x) => ({ url: x.url, name: x.titleYear })) : profiles.map((p) => ({ url: p.url, name: p.name }))), faqLd(faq)].filter(Boolean),
     render: () => html`
     ${catalogLandingHead({
-      crumbs: crumbsList, country: cn, photo: b.photo, requestTitle: `Подберём ${b.name} ${cn.from}`,
-      h1: duo(`${b.name} ${cn.from}`, 'под заказ'),
+      crumbs: crumbsList, country: cn, photo: b.photo, cover: brandPhoto(b.slug, b.country),
+      requestTitle: `Подберём ${b.name} ${cn.from}`,
+      h1: typo(esc(h1)),
       lead: `Сравните модели ${esc(b.name)} по году выпуска, пробегу и цене во Владивостоке.`,
     })}
     ${carsBlock(ctx, b.cars, { scope: includeModelProfiles(ctx, b.cars, b.country, listingScope(ctx, b)), country: b.country,
       heading: `${b.name} ${cn.from} в каталоге`, subject: `Подбор ${b.name} ${cn.from}` })}
     <section class="section section--white">
       <div class="container">
-        ${sectionHead({ label: 'Модели и цены', title: duo(`Модели ${b.name}`, `${cn.from}: ${b.hasPartial ? 'цены во Владивостоке' : 'цены под ключ'}`), lead: c.modelsLead || `Сколько стоит ${b.name} ${cn.from} с доставкой во Владивосток и таможенным оформлением. Цены по моделям из каталога.` })}
-        ${modelsPriceTable(b.models)}
+        ${sectionHead({ label: 'Модели и цены', title: duo(`Модели ${b.name}`, b.cars.length ? `${cn.from}: ${b.hasPartial ? 'цены во Владивостоке' : 'цены под ключ'}` : cn.from),
+          lead: c.modelsLead || (b.cars.length ? `Сколько стоит ${b.name} ${cn.from} с доставкой во Владивосток и таможенным оформлением. Цены по моделям из каталога.` : undefined) })}
+        ${b.cars.length ? modelsPriceTable(b.models) : ''}
+        ${profiles.length ? html`<div class="${b.cars.length ? 'u-mt-6 ' : ''}grid grid--3">${profiles.map((p) => popularModelCard(p, { embedded: true }))}</div>` : ''}
         ${c.about ? proseCols(md(ctx, c.about)) : ''}
       </div>
     </section>
@@ -445,7 +465,7 @@ function brandPage(ctx, b) {
       faqTopic: `${about(b.name)} ${cn.from}`,
       seo: md(ctx, c.seo),
       links: [
-        { title: `Модели ${b.name} ${cn.from}`, items: b.models.map((m) => ({ name: `${b.name} ${m.name}`, url: m.url })) },
+        { title: `Модели ${b.name} ${cn.from}`, items: modelLinks.map((m) => ({ name: `${b.name} ${m.name}`, url: m.url })) },
         { title: `${b.name} из других стран`, items: elsewhere.map((x) => ({ name: `${x.name} ${ctx.countryBySlug[x.country].from}`, url: x.url })) },
         { title: `Другие марки ${cn.from}`, items: siblings.map((x) => ({ name: x.name, url: x.url })) },
         { title: 'Подборки', items: ctx.selections.filter((s) => s.cars.some((x) => x.brandSlug === b.slug && x.country === b.country)).map((s) => ({ name: s.name, url: s.url })) },
@@ -475,6 +495,7 @@ function modelPage(ctx, m) {
   const yearsOf = `${years} ${m.yearFrom === m.yearTo ? 'года' : 'годов'}`;
   const pw = priceWords(m, ctx.build.year);
   const head = `${name} ${cn.from}`;
+  const h1 = catalogOrderHeadline(name, cn.from);
   return {
     url: m.url,
     type: 'model',
@@ -483,7 +504,7 @@ function modelPage(ctx, m) {
       `${head} под заказ: ${count(m.count, varWord)} ${yearsOf}, ${pw.dVl}. Проверка перед покупкой, доставка и растаможка.`,
       `${head} под заказ: ${count(m.count, varWord)} ${yearsOf}, ${pw.dVl}. Проверка, доставка и растаможка.`,
     ].find((d) => d.length <= 165) || `${head} под заказ: ${count(m.count, varWord)} ${yearsOf}, ${pw.dVl}.`,
-    h1: head,
+    h1,
     breadcrumbs: crumbsList,
     headerOver: true,
     scripts: ['catalog', 'quiz'],
@@ -498,8 +519,8 @@ function modelPage(ctx, m) {
     ].filter(Boolean),
     render: () => html`
     ${catalogLandingHead({
-      crumbs: crumbsList, country: cn, photo: m.photo, requestTitle: `Подберём ${name}`,
-      h1: duo(name, `${cn.from}: ${m.allPartial ? 'цены и расчет' : 'цены под ключ'}`),
+      crumbs: crumbsList, country: cn, photo: m.photo, cover: modelPhoto(m.url, head), requestTitle: `Подберём ${name}`,
+      h1: typo(esc(h1)),
       lead: 'Комплектации, пробег и цена во Владивостоке для каждого автомобиля.',
     })}
     ${carsBlock(ctx, m.cars, { scope: includeModelProfiles(ctx, m.cars, m.country, listingScope(ctx, brand, m)), country: m.country,
@@ -560,13 +581,14 @@ function topModelsPage(ctx, cn) {
   const breadcrumbs = [HOME, CATALOG, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }, { name: 'Топ-30 по заказам', url }];
   return {
     url, type: 'selection', h1, breadcrumbs, headerOver: true, scripts: ['catalog'],
+    preload: countryVideoPreload(cn.landingVideo),
     title: `${h1} по заказам | Макс Групп`,
     description: `30 популярных моделей ${cn.from} по данным Макс Групп. Годы выпуска, двигатели, типовые комплектации и ориентиры цен под ключ и автомобили для заказа.`,
     jsonld: [{ '@type': 'ItemList', name: h1, itemListOrder: 'https://schema.org/ItemListUnordered',
       numberOfItems: entries.length, itemListElement: entries.map((entry) => ({ '@type': 'WebPage', name: entry.name, url: abs(ctx.site, entry.url) })) }],
     render: () => html`
     ${catalogLandingHead({
-      crumbs: breadcrumbs, country: cn,
+      crumbs: breadcrumbs, country: cn, video: cn.landingVideo,
       h1: duo('Топ-30 автомобилей', cn.from),
       lead: 'Модели, которые клиенты Макс Групп заказывают чаще всего.',
       actions: chips(ctx.countries.map((country) => ({ name: country.navTitle, url: R.topModels(country.slug) })), { current: url }),

@@ -240,7 +240,7 @@ small,
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .label--plain::before {
@@ -366,7 +366,7 @@ small,
   background: var(--ink);
   color: #fff;
   border-radius: var(--r-full);
-  transition: top var(--dur-fast) var(--ease-out);
+  transition-property: none;
 }
 
 .skip-link:focus {
@@ -389,18 +389,34 @@ small,
   will-change: auto;
 }
 
+.js [data-reveal]:focus-within {
+  opacity: 1;
+  transform: none;
+  transition-property: none;
+  transition-delay: 0s;
+  will-change: auto;
+}
+
 /* заголовки проявляются по словам (слова оборачивает js/main.js) */
 .js [data-split] .w {
   display: inline-block;
   opacity: 0;
   transform: translate3d(0, 0.28em, 0);
-  transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out);
+  transition: opacity var(--dur-scene) var(--ease-out), transform var(--dur-scene) var(--ease-out);
   transition-delay: calc(var(--w, 0) * 45ms);
 }
 
 .js [data-split].is-in .w {
   opacity: 1;
   transform: none;
+}
+
+.js [data-split]:focus-within .w,
+.js [data-reveal]:focus-within [data-split] .w {
+  opacity: 1;
+  transform: none;
+  transition-property: none;
+  transition-delay: 0s;
 }
 
 /* страховка: если основной скрипт не загрузился или упал, контент не остается невидимым
