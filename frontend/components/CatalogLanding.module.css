@@ -1,0 +1,8 @@
+.title { max-width: 24ch; margin-block: var(--sp-6) var(--sp-5); }
+.links { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 0; list-style: none; }
+.links a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.section h2 { margin-bottom: var(--sp-5); }
+.empty { padding: clamp(24px, 5vw, 56px); border-radius: var(--r-md); background: var(--paper); }
+.empty p { max-width: 54ch; margin-bottom: 1.5rem; }
+.models { margin-top: clamp(32px, 6vw, 72px); }
+.models summary { width: fit-content; cursor: pointer; margin-block: 1rem; text-decoration: underline; text-underline-offset: .2em; }

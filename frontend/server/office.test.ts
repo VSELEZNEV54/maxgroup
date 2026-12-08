@@ -12,7 +12,7 @@ import {importFeed,mirrorPhoto} from './catalog.ts';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {deliverNext,note,verifyCrmConfiguration} from './crm.ts';
+import {adapter,deliverNext,note,verifyBitrixAccess,verifyCrmConfiguration,type Card} from './crm.ts';
 if(!/^test_office_[0-9a-f]{12}$/.test(process.env.PGDATABASE||''))throw Error('Требуется изолированная тестовая база');
 after(()=>pool.end());
 const page='/avto-iz-yaponii/toyota/prius/';
@@ -31,6 +31,79 @@ test('separate events merge by phone or email, survive concurrent retries and pr
   assert.equal((await pool.query('SELECT details FROM leads_lead WHERE id=$1',[other.id])).rows[0].details.landing,'/catalog/');
   await assert.rejects(()=>recordLead({...one,form_tag:'calculator'}),/другими данными/);
   await assert.rejects(()=>recordLead(lead({email:'incomplete@'})),/email/);
+});
+test('Bitrix24 native identity, request summary, first campaign and read-only preflight',async(t)=>{
+  const settings: Record<string,string> = {
+    BITRIX_WEBHOOK_URL:'https://bitrix.example.test/rest/1/mock', BITRIX_EXTERNAL_ID_FIELD:'ORIGIN_ID',
+    BITRIX_CLIENT_REQUEST_FIELD:'UF_CRM_REQUEST', BITRIX_STATUS_ID:'NEW', BITRIX_ASSIGNED_BY_ID:'53',
+  };
+  const previous = Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));
+  t.after(()=>{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
+  Object.assign(process.env,settings);
+  // No socket is opened. Record the method and fields exactly as the REST adapter sends them.
+  const calls: {method:string;body:Record<string,any>}[] = [];
+  let response:unknown = [];
+  t.mock.method(globalThis,'fetch',async(input:URL|string|Request,init?:RequestInit)=>{
+    const url = new URL(String(input));
+    assert.equal(url.host,'bitrix.example.test');
+    assert.equal(init?.method,'POST');
+    const match = /^\/rest\/1\/mock\/crm\.lead\.(fields|list|add|update)\.json$/.exec(url.pathname);
+    assert.ok(match);
+    calls.push({method:match[1],body:JSON.parse(String(init?.body))});
+    return Response.json({result:response});
+  });
+  const fields = ['TITLE','NAME','PHONE','EMAIL','COMMENTS','SOURCE_ID','STATUS_ID','ASSIGNED_BY_ID',
+    'UTM_SOURCE','UTM_MEDIUM','UTM_CAMPAIGN','UTM_CONTENT','UTM_TERM','ORIGIN_ID','ORIGINATOR_ID','UF_CRM_REQUEST'];
+  const schema = Object.fromEntries(fields.map(name=>[name,{type:'string',isMultiple:false,isReadOnly:false}]));
+  const event = {id:randomUUID(),name:'Тест',phone:'+70000000001',page:'/catalog/',subject:'Заявка с сайта',
+    created_at:'2026-12-07T12:00:00Z',tag:'selection',form_id:'selection.start',details:{comment:'До двух миллионов',utm_source:'repeat'}};
+  const card:Card = {id:randomUUID(),name:'Тест',contacts:[],events:[event],firstDetails:{
+    utm_source:'first',utm_medium:'search',utm_campaign:'japan',utm_term:'prius',utm_content:'catalog',gclid:'omit'}};
+  const api=adapter('bitrix');
+  response=[]; assert.equal(await api.find(card),'');
+  const nativeLookup = {'=ORIGIN_ID':card.id,'=ORIGINATOR_ID':'maxgroup-site'};
+  assert.deepEqual(calls.at(-1)!.body.filter,nativeLookup);
+  response=501; assert.equal(await api.write(card,''),'501');
+  const created=calls.at(-1)!.body.fields;
+  assert.equal(created.ORIGINATOR_ID,'maxgroup-site');assert.equal(created.ORIGIN_ID,card.id);
+  assert.equal(created.UF_CRM_REQUEST,'Подбор автомобиля — До двух миллионов');
+  assert.deepEqual([created.SOURCE_ID,created.STATUS_ID,created.ASSIGNED_BY_ID],['WEB','NEW',53]);
+  assert.deepEqual([created.UTM_SOURCE,created.UTM_MEDIUM,created.UTM_CAMPAIGN,created.UTM_TERM,created.UTM_CONTENT],['first','search','japan','prius','catalog']);
+  assert.equal(created.GCLID,undefined);
+  const saved={ID:'501',ORIGINATOR_ID:'maxgroup-site',ORIGIN_ID:card.id};
+  response=[saved];assert.equal(await api.find(card),'501');
+  response=true;assert.equal(await api.write({...card,events:[{...event,subject:'Доставка',details:{comment:'В Казань',utm_source:'new'}}]},'501'),'501');
+  const updated = calls.at(-1)!;
+  assert.equal(updated.method,'update');assert.equal(updated.body.id,'501');assert.equal(updated.body.fields.UF_CRM_REQUEST,'Доставка — В Казань');
+  for(const key of ['SOURCE_ID','STATUS_ID','ASSIGNED_BY_ID',...fields.filter(k=>k.startsWith('UTM_'))])assert.ok(!(key in updated.body.fields));
+  response=[{...saved,ORIGINATOR_ID:'foreign'}];await assert.rejects(api.find(card),/другим внешним/);
+  response=[saved,{...saved,ID:'502'}];await assert.rejects(api.find(card),/несколько лидов/);
+  process.env.BITRIX_EXTERNAL_ID_FIELD='UF_CRM_UUID';
+  const custom=adapter('bitrix');
+  response=[{ID:'503',UF_CRM_UUID:card.id}];assert.equal(await custom.find(card),'503');
+  assert.deepEqual(calls.at(-1)!.body.filter,{'=UF_CRM_UUID':card.id});
+  response=504;assert.equal(await custom.write(card,''),'504');
+  assert.equal(calls.at(-1)!.body.fields.UF_CRM_UUID,card.id);
+  assert.ok(!('ORIGIN_ID' in calls.at(-1)!.body.fields));
+  process.env.BITRIX_CLIENT_REQUEST_FIELD='UF_CRM_UUID';assert.throws(()=>adapter('bitrix'),/BITRIX_CLIENT_REQUEST_FIELD/);
+  process.env.BITRIX_CLIENT_REQUEST_FIELD='SOURCE_ID';assert.throws(()=>adapter('bitrix'),/BITRIX_CLIENT_REQUEST_FIELD/);
+  Object.assign(process.env,settings);
+  const readCalls:string[]=[];
+  t.mock.method(globalThis,'fetch',async(input:URL|string|Request,init?:RequestInit)=>{
+    const method=new URL(String(input)).pathname.split('.').at(-2)!;
+    readCalls.push(method);
+    if(method==='fields')return Response.json({result:schema});
+    assert.equal(method,'list');
+    const filter=JSON.parse(String(init?.body)).filter;
+    assert.equal(filter['=ORIGINATOR_ID'],'maxgroup-site');
+    assert.match(filter['=ORIGIN_ID'],/^[0-9a-f-]{36}$/);
+    return Response.json({result:[]});
+  });
+  assert.equal(await verifyBitrixAccess(),true);assert.deepEqual(readCalls,['fields','list']);
+  schema.UF_CRM_REQUEST.isReadOnly=true;await assert.rejects(verifyBitrixAccess(),/недоступно для записи/);
+  schema.UF_CRM_REQUEST.isReadOnly=false;schema.UF_CRM_REQUEST.type='integer';await assert.rejects(verifyBitrixAccess(),/строковое поле/);
+  delete schema.UF_CRM_REQUEST;await assert.rejects(verifyBitrixAccess(),/UF_CRM_REQUEST/);
+  assert.deepEqual(readCalls,['fields','list','fields','fields','fields']);
 });
 test('CRM recovery and a later inquiry update the same manager card',async()=>{
   process.env.CRM_ENABLED='1';process.env.CRM_DESTINATIONS='bitrix';

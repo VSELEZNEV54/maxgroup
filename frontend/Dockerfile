@@ -13,6 +13,7 @@ COPY --from=build --chown=node:node /site/.next/standalone ./
 COPY --from=build --chown=node:node /site/.next/static ./.next/static
 COPY --from=build --chown=node:node /site/server ./server
 COPY --from=build --chown=node:node /site/lib/lead-tags.ts ./lib/lead-tags.ts
+COPY --from=taxonomy catalog-taxonomy.tsv.gz ./data/seo-migration/catalog-taxonomy.tsv.gz
 COPY --from=calculator calc-core.js ./core/calc-core.cjs
 COPY --from=calculator calc.js ./core/calc-view.cjs
 RUN mkdir -p /srv/auction-photos && chown node:node /srv/auction-photos

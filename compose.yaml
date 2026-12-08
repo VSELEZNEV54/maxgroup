@@ -111,9 +111,12 @@ services:
       context: ./frontend
       additional_contexts:
         calculator: ./src/js
+        taxonomy: ./data/seo-migration
     environment:
       <<: *office-db
       CMS_ORIGIN: http://web:8000
+      SEO_ORIGIN: ${SEO_ORIGIN:-https://www.maxgroupvl.ru}
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-0}
       CRM_ENABLED: ${CRM_ENABLED:-0}
       CRM_DESTINATIONS: ${CRM_DESTINATIONS:-amo,bitrix}
     depends_on:
@@ -126,8 +129,13 @@ services:
     restart: unless-stopped
   office-worker:
     image: maxgroup-next:local
-    env_file: ${MAXGROUP_ENV_FILE:-.env}
-    environment: *office-db
+    env_file:
+      - ${MAXGROUP_ENV_FILE:-.env}
+      - ${MAXGROUP_BITRIX_ENV_FILE:-${MAXGROUP_ENV_FILE:-.env}}
+    environment:
+      <<: *office-db
+      CRM_ENABLED: ${CRM_ENABLED:-0}
+      CRM_DESTINATIONS: ${CRM_DESTINATIONS:-amo,bitrix}
     volumes:
       - auction-photos:/srv/auction-photos
     depends_on:

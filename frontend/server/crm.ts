@@ -1,9 +1,10 @@
+import {randomUUID} from 'node:crypto';
 import {pool} from './db.ts';
 import {tags} from '../lib/lead-tags.ts';
 
 type Contact={kind:string;value:string};
 type Event={id:string;name:string;phone:string;page:string;subject:string;created_at:string;tag:string;form_id:string;details:Record<string,unknown>};
-export interface Card{id:string;name:string;contacts:Contact[];events:Event[]}
+export interface Card{id:string;name:string;contacts:Contact[];events:Event[];firstDetails?:Event['details']}
 export interface Adapter{find:(card:Card)=>Promise<string>;write:(card:Card,existing:string)=>Promise<string>}
 class ConfigurationError extends Error {}
 class RejectedRequest extends Error {
@@ -48,7 +49,7 @@ async function request(url:string,method:string,data?:unknown,token?:string){
   if([400,401,403,404,405,422].includes(r.status))throw new RejectedRequest('CRM отклонила запрос (HTTP '+r.status+')');
   if(!r.ok)throw Error('CRM HTTP '+r.status);
   if(r.status===204)return {};
-  const v=await r.json();
+  const v=await r.json().catch(()=>{throw Error('CRM вернула ответ в неизвестном формате');});
   if(['QUERY_LIMIT_EXCEEDED','OPERATION_TIME_LIMIT'].includes(v?.error))throw new RejectedRequest('CRM временно ограничила запросы',60);
   if(v?.error)throw Error('CRM отклонила операцию');
   return v;
@@ -64,27 +65,101 @@ export function note(card:Card){
   }
   return lines.join('\n').slice(0,8000);
 }
-export function adapter(crm:string):Adapter{
-  if(crm==='bitrix'){
-    const base=endpoint('BITRIX_WEBHOOK_URL'),key=env('BITRIX_EXTERNAL_ID_FIELD');
-    if(!/^UF_CRM_[A-Z0-9_]+$/.test(key))throw new ConfigurationError('Проверьте поле Битрикс24');
-    const stage=process.env.BITRIX_STATUS_ID?.trim();
-    if(stage&&!/^[a-zA-Z0-9_]+$/.test(stage))throw new ConfigurationError('Проверьте BITRIX_STATUS_ID');
-    const owner=idSetting('BITRIX_ASSIGNED_BY_ID',true);
-    const call=async(action:string,data:unknown)=>(await request(base+'/crm.lead.'+action+'.json','POST',data)).result;
-    return {async find(c){
-      const rows=await call('list',{filter:{['='+key]:c.id},select:['ID',key]});
-      const matches=rows.filter((r:Record<string,string>)=>r[key]===c.id);
-      if(matches.length>1)throw new ConfigurationError('Найдено несколько лидов с ID клиента в Битрикс24');
-      return String(matches[0]?.ID||'');
-    },
-      async write(c,id){const multi=(kind:string)=>c.contacts.filter(v=>v.kind===kind).map(x=>({VALUE:x.value,VALUE_TYPE:'WORK'}));
-        const fields={TITLE:c.events[0].subject,NAME:c.name,PHONE:multi('phone'),EMAIL:multi('email'),[key]:c.id,COMMENTS:note(c),
-          ...(!id&&stage?{STATUS_ID:stage}:{}),...(!id&&owner?{ASSIGNED_BY_ID:owner}:{})};
-        const result=await call(id?'update':'add',id?{id,fields}:{fields});
-        if(id?result!==true:!result)throw Error('CRM не подтвердила сохранение');return id||String(result);}
-    };
+const bitrixCustomField = /^UF_CRM_[A-Z0-9_]+$/;
+const bitrixOriginator = 'maxgroup-site';
+const campaignFields = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+
+function requestSummary(event: Event) {
+  const {car, vehicle_snapshot, comment, client_request, conversation} = event.details;
+  const snapshot = vehicle_snapshot && typeof vehicle_snapshot === 'object' ? vehicle_snapshot as Record<string, unknown> : {};
+  const vehicle = snapshot.name || snapshot.title || car;
+  const question = typeof conversation === 'string' ? conversation.split('\n')[0].replace(/^Клиент:\s*/i,'') : '';
+  const subject = event.subject === 'Заявка с сайта' ? tags[event.tag] || event.subject : event.subject;
+  const parts = [subject];
+  for (const value of [vehicle, client_request || comment || question]) {
+    if (typeof value !== 'string') continue;
+    const text = value.replace(/\s+/g,' ').trim();
+    if (text && !parts.some(part=>part.includes(text))) parts.push(text);
   }
+  return parts.join(' — ').slice(0,255);
+}
+
+function bitrixCampaign(details: Event['details']) {
+  const campaign: Record<string,string> = {};
+  for (const key of campaignFields) {
+    const value = details[key];
+    if (typeof value === 'string' && value.trim()) campaign[key.toUpperCase()] = value.trim().slice(0,250);
+  }
+  return campaign;
+}
+function bitrixSettings() {
+  const base = endpoint('BITRIX_WEBHOOK_URL');
+  const key = env('BITRIX_EXTERNAL_ID_FIELD');
+  if (key !== 'ORIGIN_ID' && !bitrixCustomField.test(key)) throw new ConfigurationError('Проверьте BITRIX_EXTERNAL_ID_FIELD');
+  const requestField = process.env.BITRIX_CLIENT_REQUEST_FIELD?.trim();
+  if (requestField && (!bitrixCustomField.test(requestField) || requestField === key))
+    throw new ConfigurationError('Проверьте BITRIX_CLIENT_REQUEST_FIELD');
+  const stage = process.env.BITRIX_STATUS_ID?.trim();
+  if (stage && !/^[a-zA-Z0-9_]+$/.test(stage)) throw new ConfigurationError('Проверьте BITRIX_STATUS_ID');
+  const owner = idSetting('BITRIX_ASSIGNED_BY_ID', true);
+  const call = async (action: string, data: unknown) => (await request(base+'/crm.lead.'+action+'.json','POST',data)).result;
+  return {key, requestField, stage, owner, call};
+}
+
+function bitrixAdapter({key, requestField, stage, owner, call}: ReturnType<typeof bitrixSettings>): Adapter {
+  function identity(id: string): Record<string,string> {
+    return key === 'ORIGIN_ID' ? {ORIGINATOR_ID:bitrixOriginator, ORIGIN_ID:id} : {[key]:id};
+  }
+  return {
+    async find(card) {
+      const fields = identity(card.id), entries = Object.entries(fields);
+      const filter = Object.fromEntries(entries.map(([k,v])=>['='+k,v]));
+      const rows = await call('list',{filter, select:['ID',...Object.keys(fields)]});
+      if (!Array.isArray(rows) || rows.some(r=>!r?.ID || entries.some(([k])=>r[k] == null)))
+        throw new ConfigurationError('Битрикс24 не вернул поля идентификации лида');
+      if (rows.some(r=>entries.some(([k,v])=>r[k]!==v)))
+        throw new ConfigurationError('Битрикс24 вернул лиды с другим внешним идентификатором');
+      if (rows.length>1) throw new ConfigurationError('Найдено несколько лидов с ID клиента в Битрикс24');
+      return String(rows[0]?.ID || '');
+    },
+    async write(card,id) {
+      const multi = (kind: string) => card.contacts.filter(v=>v.kind===kind).map(x=>({VALUE:x.value,VALUE_TYPE:'WORK'}));
+      const current = card.events[0];
+      const fields = {
+        TITLE:current.subject, NAME:card.name, PHONE:multi('phone'), EMAIL:multi('email'), ...identity(card.id), COMMENTS:note(card),
+        ...(requestField ? {[requestField]:requestSummary(current)} : {}),
+        ...(!id ? {SOURCE_ID:'WEB', ...bitrixCampaign(card.firstDetails || current.details)} : {}),
+        ...(!id && stage ? {STATUS_ID:stage} : {}), ...(!id && owner ? {ASSIGNED_BY_ID:owner} : {}),
+      };
+      const result = await call(id?'update':'add',id?{id,fields}:{fields});
+      if (id ? result!==true : !result) throw Error('CRM не подтвердила сохранение');
+      return id || String(result);
+    },
+  };
+}
+
+// Explicit portal preflight. It only reads field descriptions and searches for a synthetic key.
+export async function verifyBitrixAccess(): Promise<true> {
+  const config = bitrixSettings();
+  const textFields = new Set([config.key]);
+  if (config.key === 'ORIGIN_ID') textFields.add('ORIGINATOR_ID');
+  if (config.requestField) textFields.add(config.requestField);
+  const required = ['TITLE','NAME','PHONE','EMAIL','COMMENTS','SOURCE_ID',...campaignFields.map(k=>k.toUpperCase()),...textFields];
+  if (config.stage) required.push('STATUS_ID');
+  if (config.owner) required.push('ASSIGNED_BY_ID');
+  const metadata = await config.call('fields',{});
+  for (const key of required) {
+    const field = metadata?.[key];
+    if (field?.isReadOnly !== false) throw new ConfigurationError('Поле Битрикс24 недоступно для записи: '+key);
+    if (textFields.has(key) && (field.type!=='string' || field.isMultiple!==false))
+      throw new ConfigurationError('Требуется одиночное строковое поле Битрикс24: '+key);
+  }
+  await bitrixAdapter(config).find({id:randomUUID(),name:'',contacts:[],events:[]});
+  return true;
+}
+
+export function adapter(crm:string):Adapter{
+  if(crm==='bitrix')return bitrixAdapter(bitrixSettings());
   if(crm!=='amo')throw new ConfigurationError('Неизвестное назначение');
   const base=endpoint('AMO_BASE_URL')+'/api/v4/leads',token=env('AMO_ACCESS_TOKEN');
   const ids=['AMO_EXTERNAL_ID_FIELD','AMO_PHONE_FIELD','AMO_DETAILS_FIELD'].map(k=>idSetting(k)!);
@@ -132,12 +207,17 @@ export async function deliverNext(connect:(crm:string)=>Adapter=adapter){
       const contacts=(await c.query('SELECT kind,value FROM office.identity WHERE customer_id=$1 ORDER BY kind,value',[person])).rows;
       const events=(await c.query(`SELECT l.*,i.tag,i.form_id FROM office.inquiry i JOIN leads_lead l ON l.id=i.lead_id
         WHERE i.customer_id=$1 ORDER BY (l.id=$2) DESC,l.created_at DESC,l.id LIMIT 20`,[person,d.lead_id])).rows;
-      const card={...customer,contacts,events};
+      const card:Card={...customer,contacts,events};
       const api=connect(d.crm);
       const known=(await c.query('SELECT external_id FROM office.crm_card WHERE customer_id=$1 AND crm=$2',[person,d.crm])).rows[0];
       let id=known?.external_id||await api.find(card);
       if(!id && known)throw Error('Нужна сверка создания в CRM');
       const creating=!id;
+      if(creating && d.crm==='bitrix'){
+        const first=await c.query(`SELECT l.details FROM office.inquiry i JOIN leads_lead l ON l.id=i.lead_id
+          WHERE i.customer_id=$1 ORDER BY l.created_at,l.id LIMIT 1`,[person]);
+        card.firstDetails=first.rows[0]?.details;
+      }
       if(creating)await c.query("INSERT INTO office.crm_card VALUES($1,$2,'') ON CONFLICT DO NOTHING",[person,d.crm]);
       try{id=await api.write(card,id);}catch(error){
         if(creating&&error instanceof RejectedRequest)

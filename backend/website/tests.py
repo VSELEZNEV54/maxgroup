@@ -64,9 +64,15 @@ class SiteTests(TestCase):
         self.assertEqual(self.client.get("/sitemap.xml").status_code, 404)
         with override_settings(SITE_INDEXABLE=True):
             current = ET.fromstring(self.client.get("/sitemap.xml").content)
-            self.assertEqual({e.text for e in original.findall(loc, ns)}, {e.text for e in current.findall(loc, ns)})
-            self.assertEqual(self.client.get("/articles/volkswagen-lamando-l-ili-audi-a3l").headers["Location"],
-                             "/blog/volkswagen-lamando-l-ili-audi-a3l/")
+            built = {e.text for e in original.findall(loc, ns)}
+            live = {e.text for e in current.findall(loc, ns)}
+            added = live - built
+            self.assertTrue(added)
+            self.assertTrue(all(url.startswith(tuple(settings.SEO_ORIGIN + "/catalog/" + prefix + "/"
+                                                     for prefix in ("brands", "japan", "korea", "china")))
+                                for url in added))
+            self.assertTrue(built <= live)
+            self.assertEqual(self.client.get("/articles").headers["Location"], "/blog/")
             filtered = self.client.get("/catalog/?price-max=4000000&sort=price-desc")
             self.assertIn("noindex", filtered.headers["X-Robots-Tag"])
             doc = html.fromstring(filtered.content.decode())
@@ -80,6 +86,27 @@ class SiteTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
         self.assertEqual(response.status_code, 200)
+
+    @override_settings(SITE_INDEXABLE=True)
+    def test_category_sitemap_tracks_published_stock(self):
+        paths = {"/catalog/brands/212/", "/catalog/brands/212/t01/",
+                 "/catalog/china/212/", "/catalog/china/212/t01/"}
+
+        def check_locations(expected):
+            xml = ET.fromstring(self.client.get("/sitemap.xml").content)
+            urls = {item.text.removeprefix(settings.SEO_ORIGIN) for item in xml.findall("./{*}url/{*}loc")}
+            manifest = self.client.get("/_util/seo/publications.json").json()["urls"]
+            self.assertEqual(urls & paths, expected)
+            self.assertEqual(manifest.keys() & paths, expected)
+
+        CarLot.objects.filter(brand="212").update(available=False)
+        lot = CarLot.objects.create(parent=self.root, slug="test-category-stock", external_id="test-category-stock",
+                                    name="212 T01", country="china", brand="212", model="t01", available=False)
+        check_locations(set())
+        CarLot.objects.filter(pk=lot.pk).update(available=True)
+        check_locations(paths)
+        CarLot.objects.filter(pk=lot.pk).update(source_present=False)
+        check_locations(set())
 
     @override_settings(SITE_INDEXABLE=True, PUBLIC_ORIGIN="https://www.maxgroupvl.ru",
                        INDEXNOW_MODE="live", INDEXNOW_KEY="test-only-123456")

@@ -1,12 +1,16 @@
 """Metadata and crawl policy for the published Wagtail content served by Next.js."""
+import csv
+import gzip
 import json
 import re
 from functools import lru_cache
 from hashlib import sha256
+from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
 from django.conf import settings
+from django.db.models import Count
 from django.http import Http404, HttpResponse, JsonResponse
 from django.utils.html import strip_tags
 from django.views.decorators.http import require_safe
@@ -292,6 +296,30 @@ def crawl_lots(pages):
             .exclude(source="model-offers").select_related("parent"))
 
 
+@lru_cache(maxsize=1)
+def category_landings():
+    path = Path(settings.BASE_DIR) / "data/seo-migration/catalog-taxonomy.tsv.gz"
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
+        return {(row["scope"], row["brand"], row["model"]): row["target_path"]
+                for row in csv.DictReader(stream, delimiter="\t") if row["target_path"].startswith("/catalog/")}
+
+
+def published_categories():
+    from backend.catalog.listing import catalog_lots
+
+    # Match live catalog stock, including offer expiry and the privacy of the parent page.
+    groups = catalog_lots().order_by().values_list("country", "brand", "model").annotate(Count("pk"))
+    landings = category_landings()
+    counts = {}
+    for country, brand, model, amount in groups.iterator():
+        for scope in ("all", country):
+            for segment in ((model, "") if model else ("",)):
+                path = landings.get((scope, brand, segment))
+                if path:
+                    counts[path] = counts.get(path, 0) + amount
+    return counts
+
+
 def site_path(site, page):
     return "/" + page.url_path[len(site.root_page.url_path):]
 
@@ -317,6 +345,7 @@ def sitemap(request):
     for lot in crawl_lots(pages).defer("attributes"):
         edited = lot.editor_name or lot.editor_price is not None or lot.cover_id or lot.description
         routes[site_path(site, lot.parent) + lot.slug + "/"] = (lot.source_path, lot.updated_at if edited else None)
+    routes.update({path: (None, None) for path in published_categories()})
     root = ET.Element(f"{{{SITEMAP_NS}}}urlset")
     for path, (original, modified) in sorted(routes.items()):
         item = ET.SubElement(root, f"{{{SITEMAP_NS}}}url")
@@ -356,6 +385,7 @@ def publication_manifest(request):
         path = site_path(site, lot.parent) + lot.slug + "/"
         urls[path] = fingerprint((versions.get(lot.source_path), lot.title, lot.description, lot.display_price,
                                   lot.price_label, lot.partial, lot.cover_id, lot.year, lot.mileage, attributes))
+    urls.update({path: fingerprint((path, count)) for path, count in published_categories().items()})
     return JsonResponse({"origin": settings.SEO_ORIGIN, "indexable": settings.SITE_INDEXABLE, "urls": urls})
 
 

@@ -19,18 +19,11 @@ async function download(url:string,limit:number,headers:Record<string,string>={}
   for await(const part of res.body as unknown as AsyncIterable<Uint8Array>){sum+=part.length;if(sum>limit)fail('Превышен размер файла');chunks.push(Buffer.from(part));}
   return {body:Buffer.concat(chunks),headers:res.headers};
 }
-function photoReference(photo:string){
-  const local=/^\/assets\/img\/[\w./-]+$/.test(photo)&&!photo.includes('..');
-  if(local)return photo;
-  const u=new URL(photo);
-  const hosts=(process.env.CATALOG_PHOTO_HOSTS||'').split(',').map(s=>s.trim().toLowerCase());
-  if(u.protocol!=='https:'||u.username||u.password||!hosts.includes(u.hostname)||u.port)fail('Домен фотографии не настроен');
-  return u.href;
-}
 export async function mirrorPhoto(photo:string){
-  const reference=photoReference(photo);
-  const local=reference.startsWith('/');
-  const u=new URL(reference,'http://nginx');
+  const local=/^\/assets\/img\/[\w./-]+$/.test(photo)&&!photo.includes('..');
+  const u=local?new URL(photo,'http://nginx'):new URL(photo);
+  const hosts=(process.env.CATALOG_PHOTO_HOSTS||'').split(',').map(s=>s.trim().toLowerCase());
+  if(!local&&(!hosts.includes(u.hostname)||u.port))fail('Домен фотографии не настроен');
   const root=process.env.CATALOG_MEDIA_ROOT||'/srv/auction-photos';
   const key=createHash('sha256').update(u.href).digest('hex');
   const {rows:[cached]}=await pool.query("SELECT path,etag,modified,checked_at>now()-interval '1 day' fresh FROM office.photo_cache WHERE url_hash=$1",[key]);
@@ -67,8 +60,7 @@ export async function mirrorPhoto(photo:string){
   return '/auction-media/'+path;
 }
 const markets:Record<string,string>={'avto-iz-yaponii':'japan','avto-iz-korei':'korea','avto-iz-kitaya':'china'};
-export async function importFeed(source:string,load:()=>Promise<unknown>,
-  resolvePhoto: (photo:string)=>string|Promise<string> = photoReference){
+export async function importFeed(source:string,load:()=>Promise<unknown>,mirror=mirrorPhoto){
   if(!slug(source,48)||['snapshot','model-offers','manual'].includes(source))fail('Некорректный источник');
   const runner=await pool.connect();
   try{
@@ -96,7 +88,7 @@ export async function importFeed(source:string,load:()=>Promise<unknown>,
         const photos=r.photos??[];if(!Array.isArray(photos)||photos.length>80)fail('Некорректные фотографии');
         const stored=[];
         for(const p of photos as unknown[]){if(typeof p!=='string'||p.length>2048)throw Error('Неверный адрес фотографии');
-          let reference=media.get(p);if(!reference){reference=await resolvePhoto(p);media.set(p,reference);}stored.push(reference);}
+          let local=media.get(p);if(!local){local=await mirror(p);media.set(p,local);}stored.push(local);}
         rows.push({external_id:key,parent_path:r.parent_path,slug:r.slug||null,name:(r.name as string).trim(),country:markets[parts[1]],brand:parts[2],model:parts[3],
           year:number(r.year,new Date().getUTCFullYear()+2),mileage:number(r.mileage,9999999),price:number(r.price,99999999999),price_label:r.price_label||'',
           partial:flag(r.partial,false),source_present:flag(r.available,true),attributes:{...r,photos:stored}});
@@ -146,5 +138,5 @@ export async function refreshFeed(){
     const {body}=await download(url,32*1024*1024,token?{Authorization:'Bearer '+token}:{});
     if(!body)throw Error('Поставщик не передал выгрузку');
     return JSON.parse(body.toString());
-  },process.env.CATALOG_MIRROR_PHOTOS==='1'?mirrorPhoto:photoReference);
+  });
 }

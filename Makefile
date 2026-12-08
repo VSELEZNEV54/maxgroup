@@ -6,7 +6,7 @@ export RELEASE_TITLE ?= $(shell git log -1 --format=%s) · рабочая сбо
 init:
 	@python3 deploy/init_env.py
 build:
-	docker build --build-context calculator=./src/js -t maxgroup-next:local frontend
+	docker build --build-context calculator=./src/js --build-context taxonomy=./data/seo-migration -t maxgroup-next:local frontend
 	docker build --build-arg MAXGROUP_HOME_BRAND_PREVIEW --target app -t maxgroup-app:local .
 	docker build --build-arg MAXGROUP_HOME_BRAND_PREVIEW --target proxy -t maxgroup-nginx:local .
 up: init

@@ -73,8 +73,21 @@ export interface VisitorOffersSettings {
   }[];
 }
 
+export interface CategoryLink { label: string; url: string }
+export interface CategoryLanding {
+  type: 'categoryLanding';
+  heading: string;
+  name: string;
+  crumbs: CategoryLink[];
+  models: CategoryLink[];
+  markets: CategoryLink[];
+  cards: ListingCard[];
+  previous: string | null;
+  next: string | null;
+}
+
 export type ContentBlock =
-  | Markup | ListingCard | Pagination | Vehicle
+  | Markup | ListingCard | Pagination | Vehicle | CategoryLanding
   | { type: 'visitorOffers'; settings: VisitorOffersSettings }
   | { type: 'literal'; text: string }
   | { type: 'group'; tag: string; attrs: Attributes; blocks: ContentBlock[] }

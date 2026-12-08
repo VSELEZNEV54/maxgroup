@@ -83,13 +83,13 @@ def check(origin):
     assert home.cookies.get("csrftoken") and invalid.status_code == 400, invalid.status_code
     assert get("/catalog/page/1/", 301).headers["Location"] == "/catalog/"
     assert get("/catalog?utm_source=legacy", 301).headers["Location"] == "/catalog/?utm_source=legacy"
-    get("/catalog/2147483647", 404)
+    get("/missing-page-for-release-check/", 404)
     assert "/admin/login/" in get("/admin/", 302).headers["Location"]
     if os.environ.get("SITE_INDEXABLE") == "1":
         assert get("/sitemap.xml").headers["Content-Type"].startswith("application/xml")
     else:
         get("/sitemap.xml", 404)
-    assert get("/articles/volkswagen-lamando-l-ili-audi-a3l", 301).headers["Location"] == "/blog/volkswagen-lamando-l-ili-audi-a3l/"
+    assert get("/articles", 301).headers["Location"] == "/blog/"
     get("/_util/seo/publications.json", 404)
     assert get("/assets/css/main.css").content
     assert get("/health/").json()["status"] == "ok"

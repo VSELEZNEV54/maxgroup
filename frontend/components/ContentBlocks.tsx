@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import type { ContentBlock, Picture } from '../lib/content';
+import { CatalogLanding } from './CatalogLanding';
 import { CatalogCard, CatalogPagination } from './Catalog';
 import { markupElement, reactAttributes } from './markup';
 import { VisitorOffers } from './VisitorOffers';
@@ -21,6 +22,8 @@ export function ContentBlocks({ blocks }: { blocks: ContentBlock[] }) {
         return block.text;
       case 'group':
         return createElement(block.tag, { ...reactAttributes(block.attrs), key: index }, <ContentBlocks blocks={block.blocks} />);
+      case 'categoryLanding':
+        return <CatalogLanding key={index} data={block}/>;
       case 'listingCard':
         return <CatalogCard key={index} card={block} />;
       case 'pagination':

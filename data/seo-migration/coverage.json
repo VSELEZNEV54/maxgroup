@@ -1,0 +1,21 @@
+{
+  "explicit_confirmed": 14,
+  "category_redirects": 19434,
+  "category_routes_by_reason": {
+    "catalog_category": 7825,
+    "catalog_category_alias": 3781,
+    "catalog_category_first_page": 7825,
+    "catalog_country_first_page": 3
+  },
+  "explicit_paths": 19449,
+  "target_sections": 8,
+  "distinct_targets": 7830,
+  "actions": {
+    "keep": 1,
+    "redirect": 19448
+  },
+  "other_legacy_content": {
+    "status": 301,
+    "target_path": "/"
+  }
+}

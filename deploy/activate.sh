@@ -12,6 +12,11 @@ version=${release##*/}
 sha=${version%%-*}
 
 export MAXGROUP_ENV_FILE="$root/.env"
+release_env=(--env-file "$MAXGROUP_ENV_FILE")
+crm_profile=${MAXGROUP_CRM_PROFILE:-"$root/crm-release.env"}
+if [[ -f $crm_profile || -n ${MAXGROUP_CRM_PROFILE:-} ]]; then
+  release_env+=(--env-file "$crm_profile")
+fi
 exec 9>"$root/deploy.lock"
 flock -n 9 || { echo 'Уже выполняется развёртывание' >&2; exit 1; }
 
@@ -20,7 +25,7 @@ compose() {
   shift
   id=$(sha256sum "$dir/images.env" | cut -c1-24)
   RELEASE_COMMIT="${version%%-*}" RELEASE_ID="$id" RELEASE_TITLE="Выпуск ${version:0:12}" RELEASE_AUTHOR='GitHub Actions' \
-    docker compose -p maxgroup-prod --env-file "$MAXGROUP_ENV_FILE" --env-file "$dir/images.env" \
+    docker compose -p maxgroup-prod "${release_env[@]}" --env-file "$dir/images.env" \
       -f "$dir/compose.yaml" -f "$dir/deploy/compose.production.yaml" "$@"
 }
 

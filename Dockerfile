@@ -24,6 +24,7 @@ RUN uv sync --frozen --no-dev --no-install-project && uv cache clean
 FROM dependencies AS app
 COPY manage.py ./
 COPY backend backend
+COPY data/seo-migration/catalog-taxonomy.tsv.gz data/seo-migration/catalog-taxonomy.tsv.gz
 COPY --from=design /source/dist.nosync /app/release
 ENV MAXGROUP_RELEASE=/app/release STATIC_ROOT=/srv/static MEDIA_ROOT=/srv/media NGINX_DOCUMENTS=1
 CMD ["gunicorn", "backend.wsgi:application", "--bind=0.0.0.0:8000", "--workers=2", "--threads=2", "--timeout=60"]

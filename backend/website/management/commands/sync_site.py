@@ -142,7 +142,10 @@ class Command(BaseCommand):
         redirects = []
         for old, new in source.get("legacyRedirects", {}).items():
             old = Redirect.normalise_path(old)
-            if new not in entries or new not in saved or new == old + "/" or old + "/" in entries:
+            if new == old + "/" and new in entries and new in saved:
+                # The public router already canonicalizes the slash for this live route.
+                continue
+            if new not in entries or new not in saved or old + "/" in entries:
                 raise CommandError(f"Неверный адрес перенаправления: {old} → {new}")
             if old not in old_paths and saved[new].live:
                 redirects.append(Redirect(site=site, old_path=old, redirect_page=saved[new], is_permanent=True))

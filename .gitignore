@@ -15,3 +15,6 @@ __pycache__/
 
 # дубликаты синхронизации iCloud («имя 2.webp»)
 * [0-9].*
+
+# временные снимки страниц Playwright
+.playwright-cli/

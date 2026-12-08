@@ -65,7 +65,7 @@ function brandsStrip(ctx) {
 function countriesSection(ctx) {
   return html`
     <section class="section" id="strany">
-      <div class="container">
+      <div class="container" id="directions">
         ${sectionHead({
           label: 'Направления',
           title: duo('Три рынка,', 'одна команда на всех этапах'),
@@ -199,7 +199,7 @@ function casesSection(ctx) {
   const cases = ctx.cases.slice(0, 12);
   return html`
     <section class="section section--white" id="privezennye-avto">
-      <div class="container">
+      <div class="container" id="popular">
         ${sectionHead({
           label: 'Привезенные авто',
           title: duo('Авто, которые мы', 'привезли и везем'),
@@ -260,7 +260,7 @@ function servicesSection(ctx) {
       </div>
     </section>
     <section class="section section--sm section--white" id="avtokredit">
-      <div class="container">
+      <div class="container" id="credit">
         <div class="credit credit--home"${reveal()}>
           <div class="credit__bg">${creditPicture(credit.banner)}</div>
           <div class="credit__copy">
@@ -288,7 +288,7 @@ function reviewsSection(ctx) {
   const list = sorted.slice(0, 6);
   return html`
     <section class="section section--white" id="otzyvy">
-      <div class="container">
+      <div class="container" id="reviews">
         ${sectionHead({
           label: 'Отзывы',
           title: duo('Нас рекомендуют', 'друзьям и коллегам'),

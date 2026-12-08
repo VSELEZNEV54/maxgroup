@@ -1,0 +1,238 @@
+{
+  "canonical_origin": "https://www.maxgroupvl.ru",
+  "approved_rows": 19449,
+  "exhaustive_approved": {
+    "rows": 19449,
+    "http_requests_by_method": {
+      "GET": 19449,
+      "HEAD": 19449
+    },
+    "by_action": {
+      "keep": 1,
+      "redirect": 19448
+    },
+    "by_source_family": {
+      "section": 15,
+      "cars": 7825,
+      "browse": 7828,
+      "katalog": 3781
+    },
+    "unique_destinations": 7830
+  },
+  "sampled_final_targets": 25,
+  "final_html_samples": [
+    {
+      "source": "/",
+      "target": "/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/articles",
+      "target": "/blog/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/auction-sheet-guide",
+      "target": "/aukcionnyj-list/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars",
+      "target": "/catalog/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/212",
+      "target": "/catalog/brands/212/",
+      "family": "catalog/brands brand",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/212/t01",
+      "target": "/catalog/brands/212/t01/",
+      "family": "catalog/brands model",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/audi",
+      "target": "/catalog/brands/audi/",
+      "family": "catalog/brands brand",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/audi/a4l",
+      "target": "/catalog/brands/audi/a4l/",
+      "family": "catalog/brands model",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/bmw/1-%D1%81%D0%B5%D1%80%D0%B8%D0%B8",
+      "target": "/catalog/brands/bmw/1-%D1%81%D0%B5%D1%80%D0%B8%D0%B8/",
+      "family": "catalog/brands model",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/china",
+      "target": "/avto-iz-kitaya/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/china/212",
+      "target": "/catalog/china/212/",
+      "family": "catalog/china brand",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/china/212/t01",
+      "target": "/catalog/china/212/t01/",
+      "family": "catalog/china model",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/china/audi",
+      "target": "/avto-iz-kitaya/audi/",
+      "family": "avto-iz-kitaya brand",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/china/audi/a4l",
+      "target": "/avto-iz-kitaya/audi/a4l/",
+      "family": "avto-iz-kitaya model",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/japan",
+      "target": "/avto-iz-yaponii/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/japan/abarth",
+      "target": "/catalog/japan/abarth/",
+      "family": "catalog/japan brand",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/japan/abarth/595",
+      "target": "/catalog/japan/abarth/595/",
+      "family": "catalog/japan model",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/japan/daihatsu",
+      "target": "/avto-iz-yaponii/daihatsu/",
+      "family": "avto-iz-yaponii brand",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/japan/daihatsu/rocky",
+      "target": "/avto-iz-yaponii/daihatsu/rocky/",
+      "family": "avto-iz-yaponii model",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/korea",
+      "target": "/avto-iz-korei/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/korea/acura",
+      "target": "/catalog/korea/acura/",
+      "family": "catalog/korea brand",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/korea/acura/mdx",
+      "target": "/catalog/korea/acura/mdx/",
+      "family": "catalog/korea model",
+      "in_sitemap": false,
+      "indexable": false
+    },
+    {
+      "source": "/cars/korea/audi",
+      "target": "/avto-iz-korei/audi/",
+      "family": "avto-iz-korei brand",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/cars/korea/audi/a4",
+      "target": "/avto-iz-korei/audi/a4/",
+      "family": "avto-iz-korei model",
+      "in_sitemap": true,
+      "indexable": true
+    },
+    {
+      "source": "/privacy",
+      "target": "/politika-konfidencialnosti/",
+      "family": "section",
+      "in_sitemap": true,
+      "indexable": true
+    }
+  ],
+  "category_tracking_families": [
+    "browse",
+    "cars",
+    "katalog"
+  ],
+  "confirmed_category_cursor_resolved": true,
+  "unrecognized_cursor_fields_one_hop_to_home": true,
+  "numeric_legacy_lot_one_hop_to_home": true,
+  "alphanumeric_legacy_lot_one_hop_to_home": true,
+  "retired_article_one_hop_to_home": true,
+  "unknown_new_category_404": true,
+  "synthetic_legacy_families": [
+    "numeric vehicle",
+    "alphanumeric vehicle",
+    "article",
+    "numbered directory",
+    "browse cursor",
+    "auction archive"
+  ],
+  "legacy_fallback_one_hop_to_home": true,
+  "operator_sample_verified": true,
+  "articles_one_hop_to_blog": true,
+  "http_apex_tracking_one_hop": true,
+  "catalog_filter_ok": true,
+  "unknown_new_path_404": true,
+  "post_bypassed_redirect_and_blocked_locally": true,
+  "current_vehicle_200": true,
+  "sitemap_files": 1,
+  "sitemap_urls": 483,
+  "current_vehicle_urls": 72,
+  "retired_page_urls_in_sitemap": 0,
+  "tested_methods": [
+    "GET",
+    "HEAD",
+    "POST"
+  ],
+  "local_tls_connections": 11,
+  "local_http_connections": 1
+}
