@@ -10,6 +10,12 @@ import { brandPhoto, modelPhoto } from '../data/catalog-photos.mjs';
 
 const HOME = { name: 'Главная', url: R.home };
 const CATALOG = { name: 'Каталог', url: R.catalog };
+const catalogHeroVideo = {
+  desktop: 'video/catalog-hero.mp4',
+  mobile: 'video/catalog-hero-mobile.mp4',
+  poster: 'img/misc/catalog-hero-poster.webp',
+  mobilePoster: 'img/misc/catalog-hero-poster-mobile.webp',
+};
 const varWord = ['вариант', 'варианта', 'вариантов'];
 const topModelLinks = (ctx) => ctx.countries.map((cn) => ({ name: `Топ-30 ${cn.from}`, url: R.topModels(cn.slug) }));
 const md = (ctx, s) => (s ? ctx.md(s) : '');
@@ -240,6 +246,7 @@ function hubPage(ctx) {
     h1,
     breadcrumbs: [HOME, CATALOG],
     headerOver: true,
+    preload: catalogVideoPreload(catalogHeroVideo),
     scripts: ['catalog', 'quiz'],
     priority: 0.9,
     changefreq: 'daily',
@@ -249,6 +256,8 @@ function hubPage(ctx) {
     ${catalogLandingHead({
       crumbs: [HOME, CATALOG],
       h1: typo(h1),
+      photo: catalogHeroVideo.poster,
+      video: catalogHeroVideo,
       lead: 'Сравните автомобили по пробегу, состоянию и цене во Владивостоке. До покупки покажем смету с каждым платежом.',
     })}
     ${carsBlock(ctx, cars, { scope: includeModelProfiles(ctx, cars), quizFilters: true })}
@@ -289,7 +298,7 @@ function hubPage(ctx) {
 
 // --- страна -------------------------------------------------------------------------------------
 
-function countryVideoPreload({ poster, mobilePoster }) {
+function catalogVideoPreload({ poster, mobilePoster }) {
   return [
     { href: poster, as: 'image', type: 'image/webp', media: '(orientation: landscape)' },
     { href: mobilePoster, as: 'image', type: 'image/webp', media: '(orientation: portrait)' },
@@ -314,7 +323,7 @@ function countryPage(ctx, cn) {
     h1: headline,
     breadcrumbs: crumbsList,
     headerOver: true,
-    preload: countryVideoPreload(cn.landingVideo),
+    preload: catalogVideoPreload(cn.landingVideo),
     scripts: ['catalog', 'quiz', 'calc-core', 'calc'],
     priority: 0.9,
     changefreq: 'daily',
@@ -581,7 +590,7 @@ function topModelsPage(ctx, cn) {
   const breadcrumbs = [HOME, CATALOG, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }, { name: 'Топ-30 по заказам', url }];
   return {
     url, type: 'selection', h1, breadcrumbs, headerOver: true, scripts: ['catalog'],
-    preload: countryVideoPreload(cn.landingVideo),
+    preload: catalogVideoPreload(cn.landingVideo),
     title: `${h1} по заказам | Макс Групп`,
     description: `30 популярных моделей ${cn.from} по данным Макс Групп. Годы выпуска, двигатели, типовые комплектации и ориентиры цен под ключ и автомобили для заказа.`,
     jsonld: [{ '@type': 'ItemList', name: h1, itemListOrder: 'https://schema.org/ItemListUnordered',

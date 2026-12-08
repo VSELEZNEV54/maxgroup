@@ -1,19 +1,96 @@
-name: Max Group · Next.js и Django
+name: Max Group · CI и выпуск
+
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Развернуть проверенный выпуск на рабочем сервере
+        type: boolean
+        default: false
+
 permissions:
   contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      app: ${{ steps.images.outputs.app }}
+      next: ${{ steps.images.outputs.next }}
+      nginx: ${{ steps.images.outputs.nginx }}
     steps:
       - uses: actions/checkout@v5
-      - name: Запустить проект с изолированными локальными реквизитами
-        run: make up
-      - name: Проверить модели, миграции и страницы Next.js
+        with:
+          persist-credentials: false
+      - name: Собрать образы из коммита
+        run: |
+          make init
+          make build
+      - name: Запустить изолированный стенд
+        run: |
+          docker compose up --no-build -d --wait --wait-timeout 180 nginx worker-crm worker-import beat office-worker
+          docker compose exec -T office-worker node server/reprice.ts
+      - name: Проверить тарифы и обработку данных поставщика
+        run: |
+          docker run --rm -v "$PWD:/project:ro" -w /project node:24-bookworm-slim node tools/test-calc.mjs
+          docker run --rm -v "$PWD:/project:ro" -w /project node:24-bookworm-slim node --test tools/test-model-offers.mjs
+      - name: Проверить миграции, формы, CRM и публичные страницы
         run: make test
-      - name: Сверить публичные адреса через Nginx
-        run: make check-urls
+      - name: Сверить адреса и проверить Nginx
+        run: |
+          make check-urls
+          docker compose exec -T web python - http://nginx < deploy/smoke_release.py
+      - name: Опубликовать проверенные образы в GHCR
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+        id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for component in app next nginx; do
+            repository="ghcr.io/${GITHUB_REPOSITORY,,}-$component"
+            tag="$repository:$GITHUB_SHA"
+            docker tag "maxgroup-$component:local" "$tag"
+            docker push "$tag"
+            image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" |
+              awk -v prefix="$repository@" 'index($0,prefix)==1 {print; exit}')
+            [[ $image =~ @sha256:[0-9a-f]{64}$ ]]
+            printf '%s=%s\n' "$component" "$image" >> "$GITHUB_OUTPUT"
+          done
+      - name: Диагностика тестового стенда
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --tail=45 setup web frontend nginx office-worker
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: maxgroup-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Передать выпуск и проверить сервер
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          MAXGROUP_APP_IMAGE: ${{ needs.test.outputs.app }}
+          MAXGROUP_NEXT_IMAGE: ${{ needs.test.outputs.next }}
+          MAXGROUP_NGINX_IMAGE: ${{ needs.test.outputs.nginx }}
+        run: bash deploy/upload_release.sh
