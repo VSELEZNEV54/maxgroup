@@ -43,7 +43,8 @@ test('Bitrix24 native identity, request summary, first campaign and read-only pr
   // No socket is opened. Record the method and fields exactly as the REST adapter sends them.
   const calls: {method:string;body:Record<string,any>}[] = [];
   let response:unknown = [];
-  t.mock.method(globalThis,'fetch',async(input:URL|string|Request,init?:RequestInit)=>{
+  // One mock for the whole test: a second t.mock.method on fetch would be restored to the first mock, not to the real fetch.
+  const fetchMock = t.mock.method(globalThis,'fetch',async(input:URL|string|Request,init?:RequestInit)=>{
     const url = new URL(String(input));
     assert.equal(url.host,'bitrix.example.test');
     assert.equal(init?.method,'POST');
@@ -89,7 +90,7 @@ test('Bitrix24 native identity, request summary, first campaign and read-only pr
   process.env.BITRIX_CLIENT_REQUEST_FIELD='SOURCE_ID';assert.throws(()=>adapter('bitrix'),/BITRIX_CLIENT_REQUEST_FIELD/);
   Object.assign(process.env,settings);
   const readCalls:string[]=[];
-  t.mock.method(globalThis,'fetch',async(input:URL|string|Request,init?:RequestInit)=>{
+  fetchMock.mock.mockImplementation(async(input:URL|string|Request,init?:RequestInit)=>{
     const method=new URL(String(input)).pathname.split('.').at(-2)!;
     readCalls.push(method);
     if(method==='fields')return Response.json({result:schema});
