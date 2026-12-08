@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# docker compose текущего выпуска maxgroup-prod с теми же файлами и окружением, что у activate.sh.
+# Для просмотра и служебных команд: maxgroup-compose ps, logs -f web, exec -T office-worker node server/check-crm.ts.
+# Выпуски и смену .env применяйте через activate.sh: он делает копию базы и проверяет выпуск.
+set -Eeuo pipefail
+root=/srv/maxgroup
+release=$(readlink -e "$root/current") || { echo 'Выпуск ещё не активирован: нет /srv/maxgroup/current' >&2; exit 1; }
+version=${release##*/}
+# Те же метки выпуска, что задаёт activate.sh, чтобы compose не пересоздавал контейнеры.
+export MAXGROUP_ENV_FILE="$root/.env" RELEASE_COMMIT="${version%%-*}" RELEASE_TITLE="Выпуск ${version:0:12}" \
+  RELEASE_AUTHOR='GitHub Actions' RELEASE_ID="$(sha256sum "$release/images.env" | cut -c1-24)"
+files=(--env-file "$root/.env")
+profile=${MAXGROUP_CRM_PROFILE:-"$root/crm-release.env"}
+[[ -f $profile ]] && files+=(--env-file "$profile")
+exec docker compose -p maxgroup-prod "${files[@]}" --env-file "$release/images.env" \
+  -f "$release/compose.yaml" -f "$release/deploy/compose.production.yaml" "$@"
