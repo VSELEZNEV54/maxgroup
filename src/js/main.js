@@ -446,6 +446,42 @@
     update();
   });
 
+  /* ---------------------------------------------------------------------- бегущая строка марок */
+
+  // В HTML одна группа ссылок. Копий столько, чтобы дорожка всегда была шире экрана на одну группу:
+  // сдвиг ровно на группу замыкает круг без шва. Копии скрыты от чтения с экрана и клавиатуры.
+  // Скорость постоянная в пикселях, поэтому на телефоне и на широком экране строка идёт одинаково.
+  var MARQUEE_SPEED = 36; // px в секунду
+  $$('[data-marquee]').forEach(function (marquee) {
+    var track = $('.marquee__track', marquee);
+    var group = track && $('.marquee__group', track);
+    if (!group) return;
+    function fill() {
+      var width = group.getBoundingClientRect().width;
+      if (!width) return;
+      var copies = Math.max(2, Math.ceil(marquee.clientWidth / width) + 1);
+      while (track.children.length < copies) {
+        var clone = group.cloneNode(true);
+        clone.setAttribute('aria-hidden', 'true');
+        clone.setAttribute('inert', '');
+        $$('a', clone).forEach(function (link) { link.tabIndex = -1; });
+        track.appendChild(clone);
+      }
+      marquee.style.setProperty('--marquee-shift', (-100 / track.children.length).toFixed(4) + '%');
+      marquee.style.setProperty('--marquee-dur', (width / MARQUEE_SPEED).toFixed(1) + 's');
+      marquee.classList.add('is-running');
+    }
+    fill();
+    if ('ResizeObserver' in window) new ResizeObserver(fill).observe(marquee);
+    else window.addEventListener('resize', fill);
+    // за пределами экрана строка стоит
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        marquee.classList.toggle('is-offscreen', !entries[0].isIntersecting);
+      }).observe(marquee);
+    }
+  });
+
   /* ---------------------------------------------------------------------- SEO-текст и отзывы: развернуть */
 
   $$('[data-seo-text]').forEach(function (box) {

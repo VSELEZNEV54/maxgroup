@@ -45,8 +45,9 @@ function brandsStrip(ctx) {
     if (!brands.has(brand.name)) brands.set(brand.name, brand);
   }
   const names = [...new Set([...MARQUEE, ...brands.keys()])].filter((name) => brands.has(name));
-  return html`<nav class="brands-strip" aria-label="Марки автомобилей"><div class="marquee">
-    <div class="marquee__track">
+  // Бегущая строка: в HTML одна группа ссылок, копии для бесконечной прокрутки добавляет main.js.
+  return html`<nav class="brands-strip" aria-label="Марки автомобилей"><div class="marquee" data-marquee>
+    <div class="marquee__track"><div class="marquee__group">
     ${names.map((name) => {
       const b = brands.get(name);
       const src = `assets/img/makes/${b.slug}.webp`;
@@ -57,7 +58,7 @@ function brandsStrip(ctx) {
         ${img({ src, alt: name })}
       </a>`;
     })}
-    </div>
+    </div></div>
   </div></nav>`;
 }
 

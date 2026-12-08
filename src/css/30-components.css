@@ -2309,6 +2309,8 @@ body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
 
 /* --- Лента марок --------------------------------------------------------------------------------------------- */
 
+/* Без JS и при уменьшенном движении лента листается пальцем. main.js дописывает копии группы
+   и включает .is-running: строка идёт по кругу с постоянной скоростью и останавливается под курсором. */
 .marquee {
   overflow-x: auto;
   overflow-y: hidden;
@@ -2321,9 +2323,48 @@ body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
   --mark-gap: clamp(48px, 6vw, 104px);
   display: flex;
   width: max-content;
+}
+
+.marquee__group {
+  display: flex;
+  flex: none;
   align-items: center;
   gap: var(--mark-gap);
   padding: 4px calc(var(--mark-gap) / 2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marquee.is-running {
+    --fade: min(8vw, 120px);
+    --marquee-mask: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+    overflow: hidden;
+    -webkit-mask-image: var(--marquee-mask);
+    mask-image: var(--marquee-mask);
+  }
+
+  .marquee.is-running .marquee__track {
+    animation: marquee var(--marquee-dur, 60s) linear infinite;
+  }
+
+  .marquee.is-offscreen .marquee__track,
+  .marquee.is-running:focus-within .marquee__track {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .marquee.is-running:hover .marquee__track {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee__group[aria-hidden="true"] { display: none; }
+}
+
+/* --marquee-shift — ширина одной группы в процентах дорожки, её задаёт main.js */
+@keyframes marquee {
+  to { transform: translate3d(var(--marquee-shift, -50%), 0, 0); }
 }
 
 .marquee__item {
