@@ -1,11 +1,11 @@
 // Блоки каталога: панель фильтров, сетка автомобилей, таблица цен, «что входит в цену», сравнение стран.
-import { html, esc, u, price, cardPrice, priceShort, km, num, img, typo, plural, count, cx } from '../lib/core.mjs';
+import { html, esc, u, price, priceShort, km, num, img, typo, plural, count, cx } from '../lib/core.mjs';
 import { icon, carCard, btn, reveal, duo, sectionHead, specList, pageHead, leadForm } from './ui.mjs';
 import { R } from '../routes.mjs';
 import { filtersBar, filteredEmpty, resultsHead, includeModelProfiles, inventoryCounts } from './catalog-filters.mjs';
 import { quizSection } from './quiz.mjs';
 
-export const profilePrice = (entry) => entry.priceRub ? 'от ' + cardPrice(entry.priceRub) : 'По запросу';
+export const profilePrice = (entry) => entry.priceRub ? 'от ' + price(entry.priceRub) : 'По запросу';
 export const profilePriceLabel = (entry) => ['Ориентир под ключ', entry.priceDestination].filter(Boolean).join(' ');
 export const catalogOrderHeadline = (name, from) => `${name} ${from} под заказ с доставкой за 25 дней`;
 

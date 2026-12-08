@@ -1,7 +1,7 @@
 // Квиз подбора автомобиля: 5 вопросов + контакты. Квалифицирует заявку и в конце показывает,
 // сколько подходящих автомобилей уже есть в каталоге (ссылка с фильтрами). Логика — src/js/quiz.js.
 // Страница, где стоит квиз, должна подключить scripts: ['quiz'].
-import { html, esc, typo, u, a, attrs, fileExists, img, imgSize, cardPrice, readJson, scriptJson } from '../lib/core.mjs';
+import { html, esc, typo, u, a, attrs, fileExists, img, imgSize, price as rubPrice, readJson, scriptJson } from '../lib/core.mjs';
 import { selectControl } from './select.mjs';
 import { inventoryCounts, ranked } from './catalog-filters.mjs';
 import { icon } from '../lib/icons.mjs';
@@ -264,7 +264,7 @@ export function quizSection(ctx, { country = '', brand = '', model = '', subject
             <figure class="quiz-photo"${attrs({ 'data-quote-until': expires })}>
               ${image}
               <figcaption><strong>${esc([name, year].filter(Boolean).join(' · '))}</strong>
-                <span data-quiz-price>${price ? 'от ' + cardPrice(price) + ' под ключ во Владивостоке' : 'Стоимость под ключ по запросу'}</span>
+                <span data-quiz-price>${price ? 'от ' + rubPrice(price) + ' под ключ во Владивостоке' : 'Стоимость под ключ по запросу'}</span>
               </figcaption>
             </figure>
           </template>`)}

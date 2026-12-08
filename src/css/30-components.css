@@ -575,9 +575,41 @@ a.card:hover .label {
   letter-spacing: -0.015em;
 }
 
+/* Цены и крупные цифры по всему сайту разделены на разряды одинаково, как цена в карточке каталога:
+   неразрывный пробел плюс word-spacing, всего около 0.3em между «6 215 897 ₽».
+   Чем плотнее трекинг цифры, тем больше добавка, чтобы промежуток остался прежним.
+   Новый крупный блок с ценой добавляйте в группу с его letter-spacing. */
 .car__price,
-.popular-model__price strong {
+.popular-model__price strong,
+.case__price,
+.country__stat b,
+.dfactors__list dd,
+.calc-detail-total strong,
+.calc-dock__sum b,
+.buybar__price {
+  /* letter-spacing от -0.015em до -0.025em */
   word-spacing: 0.1em;
+}
+
+.buybox__price-value,
+.casehero__sum,
+.mcalc__total,
+.calc-res__total,
+.calc-group__sum,
+.fact__value,
+.dmini__value,
+.droute-card__sum,
+.dcar__total dd,
+.tariff tbody td {
+  /* letter-spacing от -0.03em до -0.045em */
+  word-spacing: 0.125em;
+}
+
+/* подписи под ценой остаются обычным текстом */
+.case__price small,
+.fact__value small,
+.buybar__price small {
+  word-spacing: normal;
 }
 
 .car__price small {

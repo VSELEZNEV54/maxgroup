@@ -1,5 +1,5 @@
 // Библиотека UI-компонентов. Каждый компонент — функция, возвращающая HTML-строку из классов src/css/30-components.css.
-import { html, esc, u, a, cx, img, price, cardPrice, km, num, typo, attrs, plural, priceShort, lcFirst } from '../lib/core.mjs';
+import { html, esc, u, a, cx, img, price, km, num, typo, attrs, plural, priceShort, lcFirst } from '../lib/core.mjs';
 import { icon, stars } from '../lib/icons.mjs';
 import { leadForm } from './forms.mjs';
 import { R } from '../routes.mjs';
@@ -213,7 +213,7 @@ export function carCard(car, { i = 0, tag = 'h3', priority = false, sizes, attri
               ${carFacts(car.year, car.mileageKm, car.auctionGrade)}
               <ul class="car__specs">${specs.map((s) => `<li>${esc(s)}</li>`)}</ul>
               <div class="car__foot">
-                <div class="car__price"><span class="car__amount">${car.priceIsPartial ? 'от ' : ''}${cardPrice(car.priceRub)}</span><small>${esc(car.priceLabel)}</small></div>
+                <div class="car__price"><span class="car__amount">${car.priceIsPartial ? 'от ' : ''}${price(car.priceRub)}</span><small>${esc(car.priceLabel)}</small></div>
                 <a class="car__go" href="${u(car.url)}" aria-label="Открыть объявление ${esc(car.titleFull)}">${icon('arrow')}</a>
               </div>
             </div>

@@ -64,7 +64,7 @@ const plain = (s) => String(s).replace(/[\u00a0\u202f]/g, ' ');
 const wj = (s) =>
   String(s ?? '')
     .replace(/(\d)-(?=\d)/g, '$1-\u2060')
-    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202f');
+    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0');
 const show = (s) => wj(typo(s));
 const monthLabel = (iso) => {
   const m = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];

@@ -58,7 +58,7 @@ function carPage(ctx, car) {
   // описание — до 165 знаков: если не помещается, убираем с конца оценку и цвет
   const desc = fit(165, ...[descParts.length, descParts.length - 1, descParts.length - 2].filter((n) => n > 0).map((n) => plain(`${car.titleYear} ${cn.from} под заказ: ${descParts.slice(0, n).join(', ')}. Цена ${from}${price(car.priceRub)} ${car.priceLabel}.`)));
   car.metaDescription = desc;
-  const waText = encodeURIComponent(`Здравствуйте! Интересует ${car.titleYear} за ${num(car.priceRub).replace(/ /g, ' ')} ₽ (${site.url}${car.url})`);
+  const waText = encodeURIComponent(`Здравствуйте! Интересует ${car.titleYear} за ${num(car.priceRub).replace(/\u00a0/g, ' ')} ₽ (${site.url}${car.url})`);
   const wa = site.socials.whatsapp ? `${site.socials.whatsapp.url}?text=${waText}` : null;
   const passing = car.isPassing;
   const fee = car.priceBreakdown.find((r) => r.key === 'recycling_fee');
