@@ -49,7 +49,7 @@ start() {
 
 previous=$(readlink -f "$root/current" || true)
 compose "$release" config --quiet
-compose "$release" pull setup frontend nginx db broker cache chat-model
+compose "$release" pull setup frontend nginx db broker cache
 compose "$release" run --rm --no-deps office-worker node server/check-crm.ts
 
 can_rollback=false
@@ -70,7 +70,6 @@ compose "$release" exec -T db pg_dump -U maxgroup -d maxgroup -Fc > "${backup}.p
 compose "$release" exec -T db pg_restore --list < "${backup}.part" >/dev/null
 mv -- "${backup}.part" "$backup"
 
-compose "$release" up --no-build -d chat-model
 if ! start "$release"; then
   if $can_rollback; then
     echo 'Возврат к предыдущему проверенному выпуску' >&2

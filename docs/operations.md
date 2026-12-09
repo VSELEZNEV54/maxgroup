@@ -85,7 +85,7 @@ docker compose exec web python manage.py import_cars supplier-one /tmp/cars.json
 
 При `CRM_ENABLED=0` запись получает статус «Сохранена локально». Для рабочей передачи включите `bitrix` в `CRM_DESTINATIONS`. Используются `CRM_ENABLED=1`, `BITRIX_WEBHOOK_URL` и `BITRIX_EXTERNAL_ID_FIELD` из раздела интеграций.
 
-Справочный API `POST /api/chat/` доступен отдельно. Сервис `chat-model` использует Qwen через llama.cpp. При первом запуске загружается около 1,1 ГБ весов в том `chat-models`. Параметр `CHAT_MODEL_URL` задает адрес совместимого внутреннего сервера. [Qwen](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) · [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
+ИИ-ответы сейчас выключены. Чат на сайте отвечает готовой фразой и показывает форму контактов, модель для этого не нужна. Справочный API `POST /api/chat/` в Django подготовлен на будущее. Он использует сервис `chat-model` с моделью Qwen через llama.cpp, который запускается только с профилем `ai`: `docker compose --profile ai up -d chat-model`. При первом запуске загружается около 1,1 ГБ весов в том `chat-models`, в работе модель занимает около 2,2 ГБ памяти. Без модели API отвечает ошибкой 503 и предлагает передать вопрос менеджеру. Параметр `CHAT_MODEL_URL` задает адрес совместимого внутреннего сервера. [Qwen](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) · [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
 
 ## Статический предпросмотр макетов
 

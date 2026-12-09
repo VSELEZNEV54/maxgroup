@@ -17,7 +17,10 @@ x-app: &app
     - static:/srv/static:ro
 
 services:
+  # ИИ-ответы в чате на будущее. Чат сайта их не использует, поэтому модель запускается
+  # только с профилем ai: docker compose --profile ai up -d chat-model (около 2,2 ГБ памяти).
   chat-model:
+    profiles: [ai]
     image: ghcr.io/ggml-org/llama.cpp:server@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe
     restart: unless-stopped
     command:

@@ -13,7 +13,6 @@ up: init
 	@python3 deploy/compose_lock.py write $(MAKE) up-local
 up-local: build
 	python3 deploy/release.py tag "$(RELEASE_ID)"
-	docker compose up --no-build -d chat-model
 	docker compose up --no-build -d --wait nginx worker-crm worker-import beat office-worker
 	docker compose exec -T office-worker node server/reprice.ts
 .PHONY: restore-release
