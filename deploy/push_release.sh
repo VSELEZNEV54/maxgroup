@@ -10,7 +10,9 @@
 # Каталог выпусков сервер берёт из /etc/default/maxgroup (MAXGROUP_ROOT), который пишет bootstrap.sh.
 # Этот путь не запускает CI: перед выпуском выполните make test и make check-urls.
 set -Eeuo pipefail
-umask 077
+# Обычная umask: файлы рабочей копии попадают в образы с теми же правами, что при сборке в CI.
+# Временные файлы лежат в каталоге mktemp -d с правами 0700.
+umask 022
 
 fail() { echo "$*" >&2; exit 1; }
 [[ ${DEPLOY_SSH:-} =~ ^[A-Za-z0-9_.@-]+$ ]] || fail 'Укажите DEPLOY_SSH: пользователь деплоя на сервере, например maxgroup-deploy из ~/.ssh/config'
