@@ -116,8 +116,9 @@ function whySection(ctx) {
 function aboutSection(ctx) {
   const figures = [
     { value: ctx.countries.length, name: 'Рынки закупки автомобилей', url: R.catalog },
-    { value: ctx.cases.length, name: 'Истории заказов клиентов', url: R.cases },
-    { value: ctx.cities.length, name: 'Города в таблице доставки', url: R.delivery },
+    // Опыт и число привезенных машин дает владелец, а не каталог: при новых данных правьте здесь.
+    { value: '13', unit: 'лет', name: 'Опыта в подборе и доставке автомобилей', url: R.about },
+    { value: '20', unit: 'тыс.+', name: 'Автомобилей привезли клиентам', url: R.cases },
     { value: ctx.site.rating.value.toFixed(1).replace('.', ','), name: 'Оценка в опубликованных отзывах клиентов', url: R.reviews },
   ];
   return html`<section class="section section--white" id="o-nas">
