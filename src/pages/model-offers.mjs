@@ -37,7 +37,7 @@ export function modelOfferPage(ctx, entry, offer, checkedAt, photoUrl = stockPho
               ${offer.priceNotice ? `<p class="breakdown__note">${esc(offer.priceNotice)}</p>` : ''}
               <p class="small muted">Проверено ${checkedTime(checkedAt)}.</p></div>
             <div class="buybox__actions">${btn('Уточнить наличие и стоимость', R.contacts, { modal: 'request', block: true, subject,
-              attrs: { 'data-modal-title': 'Заявка на ' + car.titleFull, 'data-modal-car': car.titleYear + ' · № ' + offer.id,
+              attrs: { 'data-modal-title': 'Получите точный расчет на ' + car.titleYear, 'data-modal-car': car.titleYear + ' · № ' + offer.id,
                 'data-modal-text': 'Проверим наличие этого автомобиля и пришлем расчет до вашего города.' } })}</div>
           </div>${salesManagerCard(ctx.site)}</aside>
         </div></section>

@@ -363,11 +363,9 @@ export function seoText(htmlBody, { max = 420 } = {}) {
  * Финальный CTA: темная полоса с фоном и формой.
  * @param {object} o {label, title (HTML), text, subject, bg (путь к фото), fields, cta, panelTitle, panelText}
  */
-export function ctaBand(ctx, { label: lbl = 'Заявка', title, text, subject = 'Заявка с сайта', bg = 'assets/img/hero/bridge-drive.webp', fields = ['name', 'phone', 'car'], cta = 'Получить расчет', panelTitle = 'Рассчитаем авто под ключ', panelText = 'Ответим в рабочее время, пришлем варианты и полный расчет.', car, city } = {}) {
+export function ctaBand(ctx, { label: lbl = 'Заявка', title, text, subject = 'Заявка с сайта', bg = 'assets/img/hero/bridge-drive.webp', fields = ['name', 'phone', 'car'], cta = 'Получить расчет', panelTitle = 'Рассчитаем авто под ключ', panelText = 'Пришлем варианты и полный расчет до вашего города.', car, city } = {}) {
   const { site } = ctx;
-  // личного Telegram менеджера в данных нет — ссылка ведет на канал и так и подписана
-  const tg = site.socials.telegramManager || site.socials.telegram;
-  const tgName = site.socials.telegramManager ? 'Telegram' : 'Telegram-канал';
+  // мессенджеры выводит сама форма (messengerLinks под кнопкой), здесь остается телефон
   return html`
     <section class="cta on-dark" id="zayavka">
       <div class="cta__bg">${img({ src: bg, alt: '', sizes: '100vw' })}</div>
@@ -382,10 +380,8 @@ export function ctaBand(ctx, { label: lbl = 'Заявка', title, text, subject
           <p>${esc(panelText)}</p>
           ${leadForm({ subject, fields, cta, btn: 'btn--light', car, city })}
           <div class="cta__alt">
-            <span>Или свяжитесь напрямую:</span>
-            ${site.socials.whatsapp ? `<a class="chip chip--sm" href="${esc(site.socials.whatsapp.url)}" target="_blank" rel="noopener">${icon('whatsapp')} WhatsApp</a>` : ''}
+            <span>Или позвоните:</span>
             <a class="chip chip--sm" href="tel:${site.contacts.phones[0].tel}">${icon('phone')} ${esc(site.contacts.phones[0].label)}</a>
-            ${tg ? `<a class="chip chip--sm" href="${esc(tg.url)}" target="_blank" rel="noopener">${icon('telegram')} ${tgName}</a>` : ''}
           </div>
         </div>
       </div>

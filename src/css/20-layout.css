@@ -951,7 +951,7 @@ main {
   letter-spacing: -0.02em;
 }
 
-/* --- Плавающая нижняя пилюля (CTA + мессенджеры + меню) ------------------ */
+/* --- Нижний «остров»: расчет, мессенджеры, телефон, соцсети, чат и меню --- */
 
 .dock {
   position: fixed;
@@ -971,6 +971,7 @@ main {
   color: #fff;
   transform: translate(-50%, calc(100% + 32px));
   transition: transform var(--dur-base) var(--ease-out);
+  width: max-content; /* от left: 50% остается полэкрана — без этого «остров» сжимается и меню вылезает за край */
   max-width: calc(100vw - 24px);
 }
 
@@ -1021,22 +1022,180 @@ main {
   background: rgba(255, 255, 255, 0.14);
 }
 
-@media (min-width: 1101px) {
-  .dock__btn--menu {
-    display: none;
+/* кнопки мессенджеров в панели — круги фирменного цвета с белым знаком, как в чате и формах */
+.dock__btn:has(.social-icon--whatsapp) { background: var(--fill-whatsapp); }
+.dock__btn:has(.social-icon--telegram) { background: var(--fill-telegram); }
+.dock__btn:has(.social-icon--max) { background: var(--fill-max); }
+.dock__btn .social-icon--whatsapp,
+.dock__btn .social-icon--telegram { color: #fff; background: none; }
+.dock__btn .social-icon--max { background: #fff; }
+.dock__btn:has([class*='social-icon--']):hover { filter: brightness(0.9); }
+
+.dock__island {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock__sep {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin-inline: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* телефон, «Соцсети» и чат — пилюли той же высоты, что кнопки-иконки */
+.dock__phone,
+.dock__outline,
+.dock__chat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.dock__phone svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-on-dark);
+}
+
+.dock__outline {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.dock__chat {
+  padding-left: 5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dock__phone:hover,
+.dock__outline:hover,
+.dock__outline[aria-expanded='true'],
+.dock__chat:hover,
+.dock__chat[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.dock__outline[aria-expanded='true'] {
+  border-color: #fff;
+}
+
+/* стрелка «Соцсетей» смотрит вверх, куда раскрывается список; у открытого списка — вниз */
+.dock__outline {
+  gap: 6px;
+  padding-right: 12px;
+}
+
+.dock__caret {
+  width: 16px;
+  height: 16px;
+  rotate: 180deg;
+  transition: rotate var(--dur-fast) var(--ease-out);
+}
+
+.dock__outline[aria-expanded='true'] .dock__caret {
+  rotate: 0deg;
+}
+
+/* Валерий в кадре «по плечи», как в квизе подбора; бейдж .chat-badge — снаружи круга */
+.dock__face {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.dock__avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* «Соцсети»: список всплывает над кнопкой вертикально */
+.dock__socials {
+  position: relative;
+}
+
+.dock__socials-list {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  translate: -50% 0;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--ink);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-float);
+}
+
+.dock__socials-list[hidden] {
+  display: none;
+}
+
+.dock__socials-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--r-md);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: var(--w-medium);
+}
+
+.dock__socials-list a:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dock__socials-list svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock__socials-list:not([hidden]) {
+    animation: dock-pop var(--dur-base) var(--ease-out);
   }
 }
 
-@media (max-width: 380px) {
-  .dock__cta {
-    padding: 0 14px;
-    font-size: 0.875rem;
-  }
+@keyframes dock-pop {
+  from { opacity: 0; translate: -50% 8px; }
 }
 
-/* самые узкие экраны: «Рассчитать стоимость» → «Рассчитать» (хвост остается для скринридеров) */
-@media (max-width: 350px) {
-  .dock__cta-rest {
+/* узкий компьютер и планшет: телефон и чат без подписи, только значок и фото */
+@media (max-width: 1180px) {
+  .dock__phone,
+  .dock__chat {
+    width: 44px;
+    padding: 0;
+  }
+
+  .dock__label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1044,6 +1203,29 @@ main {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+  }
+}
+
+/* телефон: в панели только «Рассчитать стоимость», круг связи .chat-launch встает в ее правый край
+   (6px от края панели), и вместе они читаются одним блоком; когда панель уходит, круг остается */
+@media (max-width: 720px) {
+  .dock {
+    left: calc(var(--chat-edge) - 7px);
+    right: calc(var(--chat-edge) - 7px);
+    bottom: calc(var(--chat-base) - 7px);
+    width: auto;
+    max-width: none;
+    padding: 6px calc(var(--chat-size) + 12px) 6px 6px;
+    transform: translateY(calc(100% + 32px));
+  }
+
+  .dock.is-visible {
+    transform: none;
+  }
+
+  .dock__cta {
+    height: var(--chat-size);
+    font-size: 1rem;
   }
 }
 
@@ -1212,6 +1394,11 @@ main {
 
 .footer__credit {
   justify-self: end;
+}
+
+/* «остров» виден всегда: последняя строка подвала не уходит под него */
+body:has(.dock) .footer__legal {
+  padding-block-end: calc(max(16px, env(safe-area-inset-bottom)) + 96px);
 }
 
 body:has(.cookie.is-visible) .footer__legal {

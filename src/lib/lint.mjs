@@ -85,6 +85,8 @@ export function lint(ctx, rendered, outDir) {
         continue;
       }
       stats.internalLinks++;
+      // витрины категорий отдает Next.js по data/seo-migration/catalog-taxonomy.tsv.gz, в выпуске их нет
+      if (/^\/catalog\/(brands|japan|korea|china)\/[^/]+\/(?:[^/]+\/)?$/.test(href)) continue;
       if (!urls.has(href)) errors.push(`${where}: битая внутренняя ссылка ${href}`);
       else if (href !== page.url) inbound.set(href, (inbound.get(href) || 0) + 1);
     }

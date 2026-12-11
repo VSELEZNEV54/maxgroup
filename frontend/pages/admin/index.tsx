@@ -1,6 +1,4 @@
-import Head from 'next/head';
 import type {GetServerSideProps} from 'next';
-import {useEffect, useRef} from 'react';
 import {session, type Operator} from '../../server/http';
 import {officeCsrf} from '../../server/office-auth';
 import {dashboard, type Dashboard} from '../../server/dashboard';
@@ -9,11 +7,26 @@ import {OfficeFilters, marketName, providerName} from '../../components/OfficeFi
 import {OfficeCarPhotos} from '../../components/OfficeCarPhotos';
 import {tags} from '../../lib/lead-tags';
 import styles from '../../components/Office.module.css';
+import panel from '../../components/admin/Panel.module.css';
+import {PanelShell, type Section} from '../../components/admin/PanelShell';
+import {Leads} from '../../components/admin/Leads';
+import {leadList, leadQuery, type LeadList} from '../../server/office-leads';
+import {pageDetail, pageList, type PageDetail, type PageList} from '../../server/office-pages';
+import {pool} from '../../server/db';
+import type {Resource, Version} from '../../server/revisions';
+import {SitePages} from '../../components/admin/SitePages';
+import {PageEditor} from '../../components/admin/PageEditor';
+import {Tariffs} from '../../components/admin/Tariffs';
 
-type Props = {u: Operator; d: Dashboard; csrf: string; listPage: number};
+type SiteView = {pages?: PageList; page?: PageDetail; tariffs?: {resource: Resource; versions: Version[]}};
+type Props = {u: Operator; d: Dashboard | null; leads: LeadList | null; leadQ: {status: string; search: string; lead: string}; csrf: string; listPage: number; siteView?: SiteView | null};
 const names: Record<string, string> = {
-  customers: 'Клиенты', catalog: 'Автомобили', imports: 'Импорты',
-  editor: 'Редактор страниц', tariffs: 'Тарифы', releases: 'Версии кода'
+  leads: 'Заявки', customers: 'Клиенты', catalog: 'Автомобили', imports: 'Импорты',
+  editor: 'Страницы', tariffs: 'Тарифы', releases: 'Версии кода'
+};
+const shortNames: Record<string, string> = {releases: 'Версии'};
+const sectionIcons: Record<string, string> = {
+  leads: 'inbox', customers: 'users', catalog: 'car', imports: 'import', editor: 'layout', tariffs: 'sliders', releases: 'history'
 };
 const states: Record<string, string> = {
   local: 'Сохранено на сайте', pending: 'В очереди', sending: 'Отправляется', sent: 'Доставлено', review: 'Нужна сверка'
@@ -50,7 +63,25 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({req, res, q
   if (!u.login) return {redirect: {destination: '/admin/login/?next='+encodeURIComponent(resolvedUrl), statusCode: 302}};
   const csrf = await officeCsrf(req, res);
   const listPage = Math.min(1e6, Number(typeof query.listPage==='string'&&/^\d+$/.test(query.listPage)?query.listPage:1))||1;
-  return {props: {u, d: await dashboard(query, u), csrf, listPage}};
+  const wantsLeads = u.leads && (query.tab === 'leads' || query.tab === undefined);
+  if (wantsLeads) {
+    const q = leadQuery(query);
+    const lead = typeof query.lead === 'string' && /^[\da-f-]{36}$/i.test(query.lead) ? query.lead : '';
+    return {props: {u, d: null, leads: await leadList(query), leadQ: {status: q.status, search: q.search, lead}, csrf, listPage}};
+  }
+  const empty = {leads: null, leadQ: {status: '', search: '', lead: ''}, csrf, listPage, d: null};
+  if (u.edit && query.tab === 'editor') {
+    const page = typeof query.path === 'string' ? await pageDetail(query.path) : null;
+    return {props: {u, ...empty, siteView: page ? {page} : {pages: await pageList()}}};
+  }
+  if (u.edit && query.tab === 'tariffs') {
+    const {rows: [r]} = await pool.query(`SELECT r.path, r.title, r.current_id::text AS current_id, v.changes, l.fields FROM office.resource r
+      JOIN office.revision v ON v.id = r.current_id JOIN office.layout l ON l.hash = v.layout WHERE r.path = '@tariffs'`);
+    const {rows: versions} = await pool.query(`SELECT id::text AS id, title, author, account, origin, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
+      FROM office.revision WHERE path = '@tariffs' ORDER BY id DESC LIMIT 20`);
+    if (r) return {props: {u, ...empty, siteView: {tariffs: {resource: r, versions}}}};
+  }
+  return {props: {u, d: await dashboard(query, u), leads: null, leadQ: {status: '', search: '', lead: ''}, csrf, listPage}};
 };
 
 function value(v: unknown): string {
@@ -59,17 +90,31 @@ function value(v: unknown): string {
   return Object.entries(v).map(([k,n])=>k+' — '+value(n)).join('\n');
 }
 
-export default function Office({u, d, csrf, listPage}: Props) {
-  const sections = [...(u.leads ? ['customers'] : []), ...(u.catalog ? ['catalog','imports'] : []), ...(u.edit ? ['editor','tariffs','releases'] : [])];
-  const title = d.person ? d.person.name || 'Карточка клиента' : d.car?.name || names[d.tab] || 'Управление';
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const menu = nav.current;
-    const active = menu?.querySelector<HTMLElement>('[aria-current=page]');
-    if (menu && active && menu.scrollWidth > menu.clientWidth) {
-      menu.scrollLeft += active.getBoundingClientRect().left - menu.getBoundingClientRect().left - 16;
-    }
-  }, [d.tab]);
+export default function Office(props: Props) {
+  const {u, leads, leadQ, csrf, siteView} = props;
+  const keys = [...(u.leads ? ['leads'] : []), ...(u.catalog ? ['catalog','imports'] : []), ...(u.edit ? ['editor','tariffs','releases'] : [])];
+  const active = leads ? 'leads' : siteView ? (siteView.tariffs ? 'tariffs' : 'editor') : props.d!.tab;
+  const sections: Section[] = keys.map(k => ({key: k, label: names[k], short: shortNames[k], icon: sectionIcons[k], href: '?tab=' + k,
+    badge: k === 'leads' && leads ? leads.stats.waiting : undefined}));
+  if (leads) return <PanelShell title="Заявки" sections={sections} active="leads" login={u.login} csrf={csrf}>
+    <Leads initial={leads} query={leadQ}/>
+  </PanelShell>;
+  if (siteView) return <PanelShell title={siteView.page ? siteView.page.resource.title : names[active]} sections={sections} active={active} login={u.login} csrf={csrf}>
+    {siteView.page ? <PageEditor detail={siteView.page} login={u.login}/>
+      : siteView.pages ? <SitePages list={siteView.pages}/>
+      : <Tariffs resource={siteView.tariffs!.resource} versions={siteView.tariffs!.versions} login={u.login}/>}
+  </PanelShell>;
+  return <PanelShell title={titleOf(props.d!)} sections={sections} active={active} login={u.login} csrf={csrf} wide={active === 'editor'}>
+    <Legacy {...props} d={props.d!}/>
+  </PanelShell>;
+}
+
+function titleOf(d: Dashboard) {
+  return d.person ? d.person.name || 'Карточка клиента' : d.car?.name || names[d.tab] || 'Управление';
+}
+
+function Legacy({d, listPage}: Props & {d: Dashboard}) {
+  const title = titleOf(d);
   const filters = d.tab==='catalog'?d.catalogFilters:d.tab==='customers'?{dateFrom:d.dateFrom,dateTo:d.dateTo}:{};
   const hasFilters = Boolean(d.search||Object.values(filters).some(Boolean));
   function officeUrl(page:number, id?:string, originPage=1) {
@@ -84,27 +129,12 @@ export default function Office({u, d, csrf, listPage}: Props) {
   const openCard = (id:string) => officeUrl(1,id,d.page);
   const paginate = (page:number) => officeUrl(page,d.person?.id||d.car?.id,listPage);
 
-  return <div className={styles.office}>
-    <Head><title>{title} · Макс Групп</title><meta name="robots" content="noindex,nofollow"/>
-      <link rel="icon" href="/assets/img/brand/favicon.ico"/><link rel="stylesheet" href="/assets/css/main.css"/></Head>
-    <header className={styles.masthead}>
-      <div className={styles.bar}>
-        <a href="/admin/" aria-label="Макс Групп — управление сайтом"><img src="/assets/img/brand/logo.svg" alt="Макс Групп" width="105" height="28"/></a>
-        <span className={styles.caption}>Управление сайтом</span>
-        <div className={styles.account}>
-          <a href="/" target="_blank" rel="noreferrer" className={styles.siteLink}>Открыть сайт</a>
-          <span className={styles.login} title={u.login}>{u.login}</span>
-          <form action="/api/office/sign-out/" method="post"><input type="hidden" name="csrfmiddlewaretoken" value={csrf}/><button title={'Выйти из аккаунта '+u.login} type="submit">Выйти</button></form>
-        </div>
-      </div>
-    </header>
-    <div className={d.tab==='editor' ? styles.editorShell+' '+styles.shell : styles.shell}>
-      <nav ref={nav} aria-label="Разделы" className={styles.nav}>{sections.map(k=>
-        <a aria-current={k===d.tab ? 'page' : undefined} key={k} href={'?tab='+k}><Icon name={k}/>{names[k]}</a>
-      )}</nav>
-      <main className={styles.main}>
-        {(d.person || d.car) && <a className={styles.back} href={officeUrl(listPage)}>{d.person ? 'К списку клиентов' : 'К списку автомобилей'}</a>}
-        <h1>{title}</h1>
+  return <>
+    <div className={panel.head}><div>
+      {(d.person || d.car) && <a className={panel.back} href={officeUrl(listPage)}>{d.person ? 'К списку клиентов' : 'К списку автомобилей'}</a>}
+      <h1>{title}</h1></div></div>
+    <div className={styles.office + ' ' + panel.legacy + (d.tab==='editor' ? ' '+styles.editorShell : '')}>
+      <div className={styles.main}>
         {['customers','catalog'].includes(d.tab) && !d.person && !d.car && <OfficeFilters data={d} active={hasFilters}/>}
 
         {d.tab==='customers' && (d.person ? <>
@@ -140,7 +170,6 @@ export default function Office({u, d, csrf, listPage}: Props) {
           <small>{date(b.started_at)} ВЛАТ · {b.error||(!b.finished_at?'В работе':'Завершён')}</small>
           <p className={styles.batch}>Новых {b.added} · обновлено {b.updated} · без изменений {b.unchanged} · снято {b.withdrawn} · возвращено {b.restored}</p>
         </div></article>) : <Empty tab="imports">Выгрузки пока не поступали.</Empty>)}
-        {['editor','tariffs'].includes(d.tab) && <OfficeEditor key={d.resource?.path} data={d}/>}
         {d.tab==='releases' && (d.releases.length ? d.releases.map(r=><article key={r.id}><div>
           <strong>{r.title}</strong><small>{r.author} · {date(r.at)} ВЛАТ</small><small>Сборка {r.build} · Git {r.git_ref.slice(0,12)}</small>
         </div></article>) : <Empty tab="releases">Здесь появится история выпусков сайта.</Empty>)}
@@ -148,7 +177,7 @@ export default function Office({u, d, csrf, listPage}: Props) {
         {(d.page>1||d.more) && <div className="actions" aria-label="Страницы">
           {d.page>1&&<a href={paginate(d.page-1)}>Предыдущая страница</a>}{d.more&&<a href={paginate(d.page+1)}>Следующая страница</a>}
         </div>}
-      </main>
+      </div>
     </div>
-  </div>;
+  </>;
 }

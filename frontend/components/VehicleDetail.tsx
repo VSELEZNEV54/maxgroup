@@ -87,7 +87,9 @@ export function VehicleDetail({ car }: { car: Vehicle }) {
         <PriceEstimate car={car} />
         <div className="buybox__actions"><button type="button" className="btn btn--primary btn--block"
           data-modal="request" data-lead-tag={car.archived ? 'similar' : 'vehicle'} data-lead-form-id="vehicle.details"
-          data-modal-title={car.archived ? 'Подобрать такой же автомобиль' : 'Точный расчёт стоимости'}
+          data-modal-title={car.archived
+            ? `Получите от 10 актуальных вариантов ${car.title}${car.year ? ` ${car.year} года` : ''}`
+            : 'Получите точный расчёт стоимости'}
           data-modal-subject={(car.archived ? 'Хочу такой же: ' : 'Заявка на ') + carLabel} data-modal-car={carLabel}
           data-modal-text="Проверим наличие и подготовим расчёт до вашего города.">
           {car.archived ? 'Хочу такой же' : 'Получить точный расчёт'}

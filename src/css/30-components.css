@@ -112,40 +112,76 @@
   color: var(--ink);
 }
 
-/* мессенджеры: контурная кнопка, фирменный цвет — только у иконки (монохром + один акцент) */
-.btn--wa,
-.btn--tg {
-  --btn-bg: transparent;
-  --btn-fg: currentColor;
-  --btn-bd: color-mix(in srgb, currentColor 24%, transparent);
-  color: inherit;
+/* «Связаться в мессенджере»: кнопка залита фирменным цветом мессенджера (--fill-* в 01-brand.css),
+   знак и подпись белые. Цвет выбирается по знаку внутри кнопки, поэтому разметка везде одна: btn btn--msg + icon(). */
+.btn--msg {
+  --btn-bg: var(--ink);
+  --btn-fg: #fff;
+  --btn-bd: transparent;
+  gap: 8px;
+  padding-inline: 12px;
+  font-weight: var(--w-semi);
 }
 
-.btn--wa svg {
-  color: var(--wa);
+.btn--msg:has(.social-icon--whatsapp) { --btn-bg: var(--fill-whatsapp) border-box no-repeat; }
+.btn--msg:has(.social-icon--telegram) { --btn-bg: var(--fill-telegram) border-box no-repeat; }
+.btn--msg:has(.social-icon--max) { --btn-bg: var(--fill-max) border-box no-repeat; }
+
+.btn--msg:hover {
+  background: linear-gradient(rgb(0 0 0 / 10%) 0 0), var(--btn-bg);
 }
 
-.btn--tg svg {
-  color: var(--tg);
+.btn--msg svg {
+  width: 22px;
+  height: 22px;
 }
 
-.btn--wa:hover,
-.btn--tg:hover {
-  --btn-bg: var(--text);
-  --btn-fg: var(--card);
-  --btn-bd: var(--text);
-  color: var(--card);
+/* знаки на цветной кнопке белые: самолетик Telegram и кольцо MAX — прорези, сквозь них виден цвет кнопки */
+.btn--msg .social-icon--whatsapp,
+.btn--msg .social-icon--telegram { color: #fff; background: none; }
+.btn--msg .social-icon--max { background: #fff; }
+
+.messengers {
+  display: grid;
+  gap: var(--sp-2);
 }
 
-.on-dark .btn--wa:hover,
-.on-dark .btn--tg:hover,
-.section--dark .btn--wa:hover,
-.section--dark .btn--tg:hover {
-  --btn-bg: #fff;
-  --btn-fg: var(--ink);
-  --btn-bd: #fff;
-  color: var(--ink);
+.messengers__title {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
 }
+
+.on-dark .messengers__title,
+.section--dark .messengers__title {
+  color: var(--on-dark-2);
+}
+
+.messengers__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  container: messengers / inline-size;
+}
+
+/* в узком блоке (телефон, боковая форма каталога) знак встает над названием: в строку кнопки слишком тесные */
+@container messengers (max-width: 420px) {
+  .btn--msg { flex-direction: column; gap: 4px; min-height: 64px; padding-inline: 8px; font-size: 0.8125rem; }
+}
+
+.form__messengers,
+.quiz__messengers {
+  margin-top: var(--sp-2);
+}
+
+/* в квизе мессенджеры нужны только на последнем шаге, рядом с кнопкой «Получить подборку» */
+.quiz__messengers, .quiz__promise { display: none; }
+.quiz__panel:has([data-quiz-step="contact"]:not([hidden])) .quiz__messengers { display: grid; }
+.quiz__panel:has([data-quiz-step="contact"]:not([hidden])) .quiz__promise { display: block; margin-top: var(--sp-2); }
+/* после отправки квиза остается только блок «Заявка принята» */
+.form.quiz__panel.is-sent .quiz__messengers,
+.form.quiz__panel.is-sent .quiz__promise { display: none; }
+.quiz__messengers .messengers__title { text-align: center; }
 
 .btn--sm {
   min-height: 40px;
@@ -1960,6 +1996,36 @@ select.field__control {
   color: var(--on-dark-3);
 }
 
+/* «Свяжемся в течение 15 минут» — под кнопкой отправки каждой формы и квиза */
+.form__promise {
+  margin: 0;
+  text-wrap: balance;
+  font-size: 0.875rem;
+  font-weight: var(--w-medium);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* значок стоит в строке текста: при переносе он остается рядом с первым словом */
+.form__promise svg {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  color: var(--accent);
+}
+
+.on-dark .form__promise,
+.section--dark .form__promise {
+  color: var(--on-dark-2);
+}
+
+.on-dark .form__promise svg,
+.section--dark .form__promise svg {
+  color: var(--accent-on-dark);
+}
+
 .form__success {
   display: none;
   flex-direction: column;
@@ -2296,7 +2362,7 @@ body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
     max-width: calc(100% - var(--chat-size) - var(--chat-edge) - 24px);
   }
 
-  body:has(.buybar:not(.is-hidden)) .cookie {
+  body:has(.buybar) .cookie {
     --cookie-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }

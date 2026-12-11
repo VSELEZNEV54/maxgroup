@@ -217,7 +217,7 @@ def public_page(request, page, *, lot=None, number=1):
             cta.set("data-lead-tag", "similar")
             cta.set("data-modal-subject", "Хочу такой же автомобиль: " + lot.title)
             replace_content(cta, "Хочу такой же")
-    editor.apply_edits(doc, changes)
+    editor.apply_edits(doc, changes, office_preview)
     editor.apply_tariffs(doc)
     variant_params = controls + list(seo.VARIANT_PARAMS.get(page.kind, ()))
     active_filter = any(name in request.GET for name in variant_params)

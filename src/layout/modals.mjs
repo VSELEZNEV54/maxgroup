@@ -30,6 +30,8 @@ export function modals(ctx, page) {
     <button type="button" class="chat-launch" data-chat-toggle aria-haspopup="dialog" aria-controls="modal-chat" aria-expanded="false" aria-label="Связаться с нами">
       ${faces.map(({ id, glyph }, i) => html`
         <span class="chat-launch__face contact-channel--${id}" aria-hidden="true"${i === 0 ? ' data-current' : ''}>${glyph}</span>`)}
+      <span class="chat-launch__face chat-launch__face--manager contact-channel--chat" aria-hidden="true"><span class="chat-launch__photo">${img({ src: salesManager.photo, cls: 'sales-portrait sales-portrait--headshot', alt: '', sizes: '104px', lazy: false })}</span></span>
+      <span class="chat-badge chat-launch__badge" aria-hidden="true" data-chat-badge hidden>1</span>
       ${icon('close', 'chat-launch__close')}
     </button>
     <dialog class="chat" id="modal-chat" aria-labelledby="chat-menu-title">
@@ -63,7 +65,7 @@ export function modals(ctx, page) {
       <div class="chat__room" data-chat-room hidden>
         <header class="chat__head">
           <button class="chat__close chat__back" type="button" aria-label="Вернуться к способам связи" data-chat-back>${icon('chevron')}</button>
-          ${img({ src: salesManager.photo, cls: 'chat__avatar', alt: '', sizes: '46px' })}
+          <span class="chat__avatar">${img({ src: salesManager.photo, cls: 'sales-portrait sales-portrait--headshot', alt: '', sizes: '92px' })}</span>
           <div><h2 id="chat-title" class="h4">${esc(salesManager.name)}</h2>
             <p class="chat__role">${esc(salesManager.role)}</p></div>
           <button class="chat__close" type="button" aria-label="Закрыть чат" data-modal-close>${icon('close')}</button>
@@ -89,7 +91,7 @@ export function modals(ctx, page) {
         <span class="label" data-modal-label>Заявка</span>
         <h2 class="modal__title u-mt-4" id="modal-request-title" data-modal-title>Рассчитаем стоимость под ключ</h2>
         <p class="modal__text" data-modal-text>${typo('Оставьте контакты, и менеджер уточнит пожелания, подберет варианты на аукционах и площадках и пришлет расчет до Владивостока и вашего города.')}</p>
-        ${leadForm({ subject: 'Заявка с сайта', fields: ['name', 'phone', 'car', 'contact'], cta: 'Получить расчет' })}
+        ${leadForm({ subject: 'Заявка с сайта', fields: ['name', 'phone', 'car'], cta: 'Получить расчет' })}
       </div>
     </dialog>
 

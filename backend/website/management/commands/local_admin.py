@@ -12,10 +12,13 @@ class Command(BaseCommand):
         password = os.environ.get("LOCAL_ADMIN_PASSWORD")
         if not password:
             return
-        if settings.SITE_INDEXABLE:
-            raise CommandError("Для рабочего сайта используйте createsuperuser")
         user = os.environ.get("LOCAL_ADMIN_USER", "manager")
         User = get_user_model()
-        if not User.objects.filter(username=user).exists():
-            User.objects.create_superuser(username=user, email="", password=password)
-            self.stdout.write("Локальный администратор создан")
+        # Учётная запись уже есть, например создана на стенде до переключения домена.
+        # Её пароль меняют командой changepassword, повторный запуск его не трогает.
+        if User.objects.filter(username=user).exists():
+            return
+        if settings.SITE_INDEXABLE:
+            raise CommandError("Для рабочего сайта используйте createsuperuser")
+        User.objects.create_superuser(username=user, email="", password=password)
+        self.stdout.write("Локальный администратор создан")

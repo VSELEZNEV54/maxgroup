@@ -479,7 +479,7 @@ export function calculatorPages(ctx) {
       bg: 'assets/img/hero/gclass-road.webp',
       fields: ['name', 'phone', 'car', 'city'],
       cta: 'Получить точный расчет',
-      panelTitle: 'Точный расчет от менеджера',
+      panelTitle: 'Пришлем точный расчет от менеджера',
       panelText: 'Параметры из калькулятора добавим к заявке автоматически.',
     })}`,
     },

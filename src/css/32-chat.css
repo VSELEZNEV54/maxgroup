@@ -5,9 +5,9 @@ body {
   --chat-size: 68px;
 }
 
-.contact-channel--whatsapp { --channel-fill: linear-gradient(135deg, #60d669, #1faf38); }
-.contact-channel--telegram { --channel-fill: linear-gradient(135deg, #2aabee, #229ed9); }
-.contact-channel--max { --channel-fill: linear-gradient(135deg, #2e4eeb, #7d18ee); }
+.contact-channel--whatsapp { --channel-fill: var(--fill-whatsapp); }
+.contact-channel--telegram { --channel-fill: var(--fill-telegram); }
+.contact-channel--max { --channel-fill: var(--fill-max); }
 .contact-channel--phone { --channel-fill: var(--accent); }
 .contact-channel--chat { --channel-fill: var(--brand-gradient); }
 
@@ -41,9 +41,12 @@ body {
 .chat-launch__face > :is(svg, img) { width: 51%; height: 51%; }
 .chat-launch__face.contact-channel--telegram img { width: 76%; height: 76%; }
 .chat-launch__face.contact-channel--max svg { width: 54%; height: 54%; }
+/* «Новое сообщение»: вместо значков на круге Валерий, в кольце фирменного градиента */
+.chat-launch__photo { width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .chat-launch__face { transition: opacity var(--dur-base) ease; }
   .chat-launch__face[data-current] > :is(svg, img) { animation: chat-glyph-in var(--dur-slow) var(--ease-out); }
+  .chat-launch__face[data-current] > .chat-launch__photo { animation: chat-badge-in var(--dur-slow) var(--ease-out); }
   .chat-launch__face[data-current]::before, .chat-launch__face[data-current]::after {
     content: '';
     position: absolute;
@@ -65,16 +68,78 @@ body {
   to { opacity: 1; transform: none; }
 }
 .chat-launch__close { display: none; width: 30px; height: 30px; }
+
+/* Красный кружок «1»: пришло сообщение от Валерия (js/chat.js показывает его после прокрутки) */
+.chat-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--ink);
+  color: #fff;
+  font-size: .6875rem;
+  font-weight: var(--w-semi);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.chat-badge[hidden] { display: none; }
+.chat-launch__badge { top: -3px; right: -3px; min-width: 22px; height: 22px; font-size: .8125rem; box-shadow: 0 0 0 2px #fff; }
+.chat-launch[aria-expanded="true"] .chat-launch__badge { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-badge { animation: chat-badge-in 520ms cubic-bezier(.34, 1.56, .64, 1) both; }
+  .chat-badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--danger);
+    animation: chat-badge-ring 2.4s ease-out .6s 3;
+  }
+  /* аватар в «острове» пару раз «вздрагивает», как при входящем сообщении */
+  .dock__chat.has-unread .dock__avatar { animation: chat-nudge 4s ease-in-out .5s 3; }
+  .chat__message.is-arriving { animation: chat-message-in var(--dur-slow) var(--ease-out) both; }
+}
+@keyframes chat-badge-in {
+  from { opacity: 0; transform: scale(0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes chat-badge-ring {
+  from { opacity: .6; transform: scale(1); }
+  60%, 100% { opacity: 0; transform: scale(2.2); }
+}
+@keyframes chat-nudge {
+  0%, 16%, 100% { transform: none; }
+  3% { transform: rotate(-12deg) scale(1.08); }
+  7% { transform: rotate(10deg) scale(1.08); }
+  11% { transform: rotate(-5deg); }
+}
+@keyframes chat-message-in {
+  from { opacity: 0; transform: translateY(8px) scale(.96); transform-origin: 0 100%; }
+  to { opacity: 1; transform: none; }
+}
 .chat-launch[aria-expanded="true"] .chat-launch__face { display: none; }
 .chat-launch[aria-expanded="true"] .chat-launch__close { display: block; }
 .no-js .chat-launch,
 body:has(dialog:modal, .drawer.is-open) .chat-launch { visibility: hidden; }
+/* на компьютере круга нет: чат открывает кнопка «Чат с менеджером» в нижнем «острове» (layout/header.mjs) */
+@media (min-width: 721px) { .chat-launch { display: none; } }
 
 .chat {
-  --chat-offset: var(--chat-bottom);
+  /* на компьютере окно встает по центру над «островом» (низ острова + 58px высоты + 12px зазора) */
+  --chat-offset: calc(max(16px, env(safe-area-inset-bottom)) + 70px);
   --chat-height: 540px;
   position: fixed;
-  inset: auto calc(var(--chat-edge) + var(--chat-size) + var(--sp-3)) var(--chat-offset) auto;
+  inset: auto auto var(--chat-offset) 50%;
+  translate: -50% 0;
   z-index: var(--z-modal);
   width: min(var(--chat-width, 360px), calc(100% - 2 * var(--chat-edge)));
   max-height: calc(100dvh - var(--chat-offset) - var(--sp-4));
@@ -135,7 +200,7 @@ body:has(dialog:modal, .drawer.is-open) .chat-launch { visibility: hidden; }
 .chat-menu__avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; }
 .chat-menu__phone { flex: none; width: 32px; height: 32px; }
 .chat__head { display: grid; grid-template-columns: 44px 46px minmax(0, 1fr) 44px; gap: 6px; align-items: center; padding: 12px 8px; border-bottom: 1px solid var(--line); }
-.chat__avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; }
+.chat__avatar { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; }
 .chat__role { color: var(--text-2); font-size: var(--fs-sm); }
 .chat__close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
 .chat__close:hover { background: var(--paper); }
@@ -166,12 +231,13 @@ body:has(dialog:modal, .drawer.is-open) .chat-launch { visibility: hidden; }
 .chat__compose .btn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--r-md); }
 .chat__compose .btn svg { width: 20px; height: 20px; }
 @media (max-width: 720px) {
-  body { --chat-size: 64px; }
-  body:not(.calc-in-view):has(.dock.is-visible),
-  body:has(.calc-dock.is-visible, .buybar:not(.is-hidden)) { --chat-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body { --chat-size: 52px; }
+  /* на карточке авто круг стоит один над панелью покупки — крупнее, чем в нижнем блоке */
+  body.has-buybar { --chat-size: 68px; }
+  body:has(.calc-dock.is-visible, .buybar) { --chat-bottom: calc(76px + env(safe-area-inset-bottom)); }
   body:has(.chat[open]) { --chat-bottom: max(12px, env(safe-area-inset-bottom)); }
   body:has(.chat[open]) :is(.dock, .calc-dock, .buybar) { visibility: hidden; }
-  .chat { --chat-offset: calc(var(--chat-bottom) + var(--chat-size) + 10px); right: var(--chat-edge); }
+  .chat { --chat-offset: calc(var(--chat-bottom) + var(--chat-size) + 10px); right: var(--chat-edge); left: auto; translate: none; }
   .chat:has(.chat__room:not([hidden])) {
     inset: var(--chat-viewport-top, 0px) 0 auto;
     width: 100%;

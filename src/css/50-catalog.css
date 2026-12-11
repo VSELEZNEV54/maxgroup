@@ -70,7 +70,8 @@
   line-height: 1.4;
 }
 .catalog-landing__request .form { gap: var(--sp-3); }
-.catalog-landing__request .field__control, .catalog-landing__request .btn { min-height: 44px; }
+/* кнопки мессенджеров сохраняют свою высоту: в 44px знак над названием не помещается */
+.catalog-landing__request .field__control, .catalog-landing__request .btn:not(.btn--msg) { min-height: 44px; }
 .catalog-landing__request .field__control { height: 44px; }
 .catalog-landing__request .check { font-size: var(--fs-xs); }
 .catalog-landing + .catalog-listing {
@@ -913,21 +914,10 @@
 }
 
 .buybox__socials {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--gap);
-  container: car-contacts / inline-size;
+  margin-top: var(--sp-3);
 }
 
-.buybox__socials .btn {
-  gap: var(--sp-2);
-  padding-inline: var(--sp-1);
-  white-space: nowrap;
-}
-
-@container car-contacts (max-width: 340px) {
-  .buybox__socials .btn { flex-direction: column; gap: var(--sp-1); }
-}
+.buybox__socials .messengers__list { gap: var(--gap); }
 
 /* На карточке лота шапка и порядок покупки используют одни направляющие. */
 .car-order { --order-gap: clamp(var(--sp-5), 2.5vw, var(--sp-7)); }
@@ -1070,12 +1060,6 @@
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
     border-top: 1px solid var(--line);
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-
-  /* панель прячется, когда на экране кнопки блока покупки или форма заявки (класс ставит js/main.js) */
-  .buybar.is-hidden {
-    transform: translateY(110%);
   }
 
   .buybar__price {
@@ -1108,6 +1092,10 @@
 
   .has-buybar .footer {
     padding-bottom: 88px;
+  }
+
+  body.has-buybar .footer__legal {
+    padding-block-end: 64px; /* над панелью покупки висит круг связи */
   }
 
 }

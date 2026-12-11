@@ -30,9 +30,10 @@ export function CatalogLanding({data}: {data: CategoryLanding}) {
         </nav>}
       </> : <div className={styles.empty}>
         <h2>Сейчас предложений нет</h2>
-        <p>Оставьте заявку на подбор {data.name}. Менеджер уточнит бюджет и пожелания к автомобилю.</p>
+        <p>Подберём {data.name} на аукционах: менеджер уточнит бюджет и пожелания и пришлёт варианты.</p>
         <a className="btn btn--primary" href="/#podbor" data-modal="request" data-lead-tag="selection"
-          data-modal-subject={'Подбор автомобиля · ' + data.heading}>Оставить заявку на подбор</a>
+          data-modal-title={'Подберём ' + data.name + ' под ваш бюджет'}
+          data-modal-subject={'Подбор автомобиля · ' + data.heading}>Получить подборку</a>
       </div>}
       {data.models.length > 0 && <section className={styles.models}>
         <h2>Модели {data.name}</h2>

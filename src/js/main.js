@@ -16,43 +16,35 @@
   var drawer = $('[data-drawer]');
   var dock = $('[data-dock]');
   var ticking = false;
-  var formsInView = 0;
 
-  // плавающая «пилюля» не должна перекрывать формы, квиз и мини-калькулятор: пока они на экране — прячем.
-  // То же для панели покупки на карточке авто (.buybar): она не дублирует кнопки блока покупки и форму заявки.
-  var buybar = $('.buybar');
-  var HIDE_NEAR = 'main [data-lead-form], main [data-dock-hide], main [data-calc-mini], main .buybox__actions';
-  if ((dock || buybar) && 'IntersectionObserver' in window) {
-    var hideTargets = $$(HIDE_NEAR);
-    var formIo = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        en.target.__inView = en.isIntersecting;
-      });
-      formsInView = hideTargets.filter(function (f) { return f.__inView; }).length;
-      onScroll();
-    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.2 });
-    hideTargets.forEach(function (target) {
-      if (target.hasAttribute('data-quiz')) {
-        // До старта за обложкой уже зарезервировано место для формы.
-        target.addEventListener('focusin', function () { formIo.observe(target); }, { once: true });
-      } else formIo.observe(target);
+  // Нижний «остров» и панель покупки на карточке авто (.buybar, телефон) видны всегда:
+  // не прячутся ни вверху страницы, ни у форм, квиза, расчета, кнопок заказа и подвала.
+  if (dock) {
+    dock.classList.add('is-visible');
+    dock.inert = false;
+  }
+
+  // «Соцсети» в нижнем «острове»: список всплывает вверх, закрывается кликом мимо и Escape
+  var socialsBtn = $('[data-dock-socials]');
+  var socialsList = socialsBtn && doc.getElementById(socialsBtn.getAttribute('aria-controls'));
+  function setSocials(open) {
+    if (!socialsList) return;
+    socialsBtn.setAttribute('aria-expanded', String(open));
+    socialsList.hidden = !open;
+  }
+  if (socialsList) {
+    socialsBtn.addEventListener('click', function () { setSocials(socialsList.hidden); });
+    doc.addEventListener('click', function (e) {
+      if (!socialsList.hidden && !e.target.closest('.dock__socials')) setSocials(false);
+    });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !socialsList.hidden) { setSocials(false); socialsBtn.focus(); }
     });
   }
 
   function onScroll() {
     var y = window.scrollY;
     if (header) header.classList.toggle('is-stuck', y > 24);
-    var nearBottom = window.innerHeight + y > doc.documentElement.scrollHeight - 220;
-    if (dock) {
-      var visible = y > window.innerHeight * 0.55 && !nearBottom && formsInView === 0;
-      dock.classList.toggle('is-visible', visible);
-      dock.inert = !visible;
-    }
-    if (buybar) {
-      var hidden = nearBottom || formsInView > 0;
-      buybar.classList.toggle('is-hidden', hidden);
-      buybar.inert = hidden;
-    }
     ticking = false;
   }
 
@@ -828,7 +820,7 @@
       if (tg) { if (SITE.tg) { tg.href = SITE.tg; tg.hidden = false; } else tg.hidden = true; }
       var name = (new FormData(form).get('name') || '').toString().trim();
       var title = $('[data-success-title]', form);
-      if (title && name) title.textContent = name + ', спасибо! Менеджер свяжется с вами в рабочее время.';
+      if (title && name) title.textContent = name + ', спасибо! Менеджер свяжется с вами в течение 15 минут.';
       setTimeout(function () {
         if (btn) btn.classList.remove('is-loading');
         form.classList.add('is-sent');

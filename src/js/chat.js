@@ -10,7 +10,14 @@
   const scrollArea = find('.chat__scroll');
   log.tabIndex = -1;
   const toggle = document.querySelector('[data-chat-toggle]');
-  const faces = [...toggle.querySelectorAll('.chat-launch__face')];
+  // На компьютере круга нет: переписку сразу открывает «Чат с менеджером» в нижнем «острове».
+  const openers = [...document.querySelectorAll('[data-chat-open]')];
+  let opener = toggle;
+  const faces = [...toggle.querySelectorAll('.chat-launch__face:not(.chat-launch__face--manager)')];
+  const managerFace = toggle.querySelector('.chat-launch__face--manager');
+  const badges = [...document.querySelectorAll('[data-chat-badge]')];
+  let unread = false;
+  let seen = false;
   const menu = find('[data-chat-menu]');
   const room = find('[data-chat-room]');
   const enter = find('[data-chat-enter]');
@@ -24,7 +31,10 @@
   let rotation;
   function syncRotation() {
     window.clearInterval(rotation);
-    if (dialog.open || document.hidden || reducedMotion.matches || faces.length < 2) return;
+    // Пока сообщение Валерия не открыто, на круге его лицо, а значки не сменяются.
+    managerFace?.toggleAttribute('data-current', unread);
+    faces[faceIndex]?.toggleAttribute('data-current', !unread);
+    if (unread || dialog.open || document.hidden || reducedMotion.matches || faces.length < 2) return;
     rotation = window.setInterval(() => {
       faces[faceIndex].removeAttribute('data-current');
       faceIndex = (faceIndex + 1) % faces.length;
@@ -71,15 +81,36 @@
     toggle.setAttribute('aria-label', 'Закрыть окно связи');
   }
 
+  const pauseVideos = () => document.querySelectorAll('video:not([aria-hidden="true"])').forEach((v) => v.pause());
   toggle.addEventListener('click', () => {
     if (dialog.open) { dialog.close(); return; }
-    document.querySelectorAll('video:not([aria-hidden="true"])').forEach((v) => v.pause());
+    pauseVideos();
+    opener = toggle;
+    const toRoom = unread;
     showMenu();
     dialog.show();
     toggle.setAttribute('aria-expanded', 'true');
+    // Нажали на круг с «1» — сразу переписка с Валерием, а не список способов связи.
+    if (toRoom) enterRoom();
     syncRotation();
   });
-  enter.addEventListener('click', () => {
+  openers.forEach((button) => button.addEventListener('click', () => {
+    if (dialog.open) { dialog.close(); return; }
+    pauseVideos();
+    opener = button;
+    dialog.show();
+    button.setAttribute('aria-expanded', 'true');
+    enterRoom();
+  }));
+  function enterRoom() {
+    if (unread) {
+      const greeting = log.firstElementChild;
+      greeting?.classList.add('is-arriving');
+      greeting?.addEventListener('animationend', () => greeting.classList.remove('is-arriving'), { once: true });
+      setUnread(false);
+    }
+    seen = true;
+    saveMessageState('read');
     menu.hidden = true;
     room.hidden = false;
     dialog.setAttribute('aria-labelledby', 'chat-title');
@@ -90,7 +121,8 @@
     if (!compose.hidden) target = question;
     else if (!contact.hidden && !lead.classList.contains('is-sent')) target = lead.elements.name;
     target.focus({ preventScroll: true });
-  });
+  }
+  enter.addEventListener('click', enterRoom);
   back.addEventListener('click', () => {
     showMenu();
     syncDialogMode();
@@ -100,24 +132,61 @@
     if (dialog.open) return;
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Связаться с нами');
+    openers.forEach((button) => button.setAttribute('aria-expanded', 'false'));
     syncRotation();
   });
   dialog.addEventListener('click', (event) => {
     if (event.target.closest('[data-modal-close]')) {
       dialog.close();
-      toggle.focus({ preventScroll: true });
+      opener.focus({ preventScroll: true });
     }
   });
   document.addEventListener('click', (event) => {
-    if (dialog.open && !dialog.contains(event.target) && !toggle.contains(event.target)) dialog.close();
+    if (dialog.open && !dialog.contains(event.target) && !toggle.contains(event.target) && !event.target.closest('[data-chat-open]')) dialog.close();
   });
   document.addEventListener('keydown', (event) => {
     if (dialog.open && event.key === 'Escape') {
       event.preventDefault();
       dialog.close();
-      toggle.focus({ preventScroll: true });
+      opener.focus({ preventScroll: true });
     }
   });
+
+  // «Сообщение от Валерия»: посетитель пролистал страницу — на аватаре красный кружок «1», по нажатию открывается переписка.
+  // Одно на визит: пока его не открыли, кружок переходит на следующие страницы (sessionStorage).
+  const messageKey = 'mg-chat-message';
+  function loadMessageState() {
+    try { return sessionStorage.getItem(messageKey); } catch { return null; }
+  }
+  function saveMessageState(value) {
+    try { sessionStorage.setItem(messageKey, value); } catch { /* браузер запретил хранилище */ }
+  }
+  function setUnread(on) {
+    unread = on;
+    badges.forEach((badge) => { badge.hidden = !on; });
+    openers.forEach((button) => {
+      button.classList.toggle('has-unread', on);
+      if (on) button.setAttribute('aria-label', 'Чат с менеджером: новое сообщение от Валерия');
+      else button.removeAttribute('aria-label');
+    });
+    if (!dialog.open) toggle.setAttribute('aria-label', on ? 'Новое сообщение от Валерия' : 'Связаться с нами');
+    syncRotation();
+  }
+  const messageState = loadMessageState();
+  if (messageState === 'new') setUnread(true);
+  else if (messageState !== 'read') {
+    const arrive = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable <= 0 || window.scrollY < Math.min(window.innerHeight * 1.2, scrollable * 0.6)) return;
+      window.removeEventListener('scroll', arrive);
+      window.setTimeout(() => {
+        if (seen) return;
+        saveMessageState('new');
+        setUnread(true);
+      }, 1200);
+    };
+    window.addEventListener('scroll', arrive, { passive: true });
+  }
 
   function revealInChat(element) {
     if (!dialog.open || room.hidden) return;

@@ -89,8 +89,8 @@ class SiteTests(TestCase):
 
     @override_settings(SITE_INDEXABLE=True)
     def test_category_sitemap_tracks_published_stock(self):
-        paths = {"/catalog/brands/212/", "/catalog/brands/212/t01/",
-                 "/catalog/china/212/", "/catalog/china/212/t01/"}
+        market = {"/catalog/china/212/", "/catalog/china/212/t01/"}
+        paths = market | {"/catalog/brands/212/", "/catalog/brands/212/t01/"}
 
         def check_locations(expected):
             xml = ET.fromstring(self.client.get("/sitemap.xml").content)
@@ -104,8 +104,12 @@ class SiteTests(TestCase):
                                     name="212 T01", country="china", brand="212", model="t01", available=False)
         check_locations(set())
         CarLot.objects.filter(pk=lot.pk).update(available=True)
+        # Stock from one market keeps the all-markets landing out: it repeats the Chinese landing.
+        check_locations(market)
+        second = CarLot.objects.create(parent=self.root, slug="test-category-stock-2", external_id="test-category-stock-2",
+                                       name="212 T01", country="japan", brand="212", model="t01", available=True)
         check_locations(paths)
-        CarLot.objects.filter(pk=lot.pk).update(source_present=False)
+        CarLot.objects.filter(pk__in=[lot.pk, second.pk]).update(source_present=False)
         check_locations(set())
 
     @override_settings(SITE_INDEXABLE=True, PUBLIC_ORIGIN="https://www.maxgroupvl.ru",

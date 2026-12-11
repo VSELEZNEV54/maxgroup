@@ -244,8 +244,8 @@ function faqSection(ctx, s, c, { cls = 'section--white' } = {}) {
           <div class="split__sticky"${reveal()}>
             ${label('Вопросы и ответы')}
             <h2>${duo(t[0], t[1])}</h2>
-            <p class="lead">${typo('Не нашли ответ? Спросите менеджера: ответим в рабочее время.')}</p>
-            ${btn('Задать вопрос', R.contacts, { variant: 'dark', modal: 'request', subject: `Вопрос: ${topic}`, attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер в рабочее время.' } })}
+            <p class="lead">${typo('Не нашли ответ? Спросите менеджера: ответим в течение 15 минут.')}</p>
+            ${btn('Задать вопрос', R.contacts, { variant: 'dark', modal: 'request', subject: `Вопрос: ${topic}`, attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
           </div>
           <div class="split__body">${faqList(c.faq)}</div>
         </div>
@@ -318,7 +318,7 @@ function cta(ctx, s, c) {
     fields: x.fields || ['name', 'phone', 'car'],
     cta: x.cta || 'Получить расчет',
     panelTitle: x.panelTitle || 'Рассчитаем авто под ключ',
-    panelText: x.panelText || 'Ответим в рабочее время, пришлем варианты и полный расчет.',
+    panelText: x.panelText || 'Пришлем варианты и полный расчет до вашего города.',
   });
 }
 

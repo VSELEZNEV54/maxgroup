@@ -105,7 +105,9 @@ function pricesPage(ctx, entry, country, parentCrumbs) {
   const breadcrumbs = [...parentCrumbs, { name: 'Автомобили и цены', url: entry.pricesUrl }];
   return {
     url: entry.pricesUrl, type: 'catalog', h1, breadcrumbs, noindex: true, canonical: entry.url,
-    title: title + ' | Макс Групп', description: 'Предложения ' + entry.name + ' ' + country.from + ' с фотографиями, пробегом и расчетом стоимости.',
+    // Длинным названиям моделей суффикс бренда не помещается в 70 знаков title.
+    title: (title + ' | Макс Групп').length > 70 ? title : title + ' | Макс Групп',
+    description: 'Объявления ' + entry.name + ' ' + country.from + ': фото, год выпуска, пробег и цена под ключ во Владивостоке. Проверим машину до покупки, привезем, растаможим.',
     headerOver: true, ogImage: entry.photo.src, scripts: ['catalog', 'model-offers', 'quiz'],
     render: () => html`${catalogLandingHead({ crumbs: breadcrumbs, country, photo: entry.photo.src, cover: modelPhoto(entry.url, entry.name + ' ' + country.from),
       h1: typo(esc(h1)), requestTitle: `Подберём ${entry.name}`,

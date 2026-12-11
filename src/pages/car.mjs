@@ -6,6 +6,7 @@ import { steps } from '../data/texts.mjs';
 import { popularModelCard, salesManagerCard } from '../components/catalog.mjs';
 import { R } from '../routes.mjs';
 import { selectControl } from '../components/select.mjs';
+import { messengerLinks } from '../components/messengers.mjs';
 
 const HOME = { name: 'Главная', url: R.home };
 const CATALOG = { name: 'Каталог', url: R.catalog };
@@ -59,7 +60,6 @@ function carPage(ctx, car) {
   const desc = fit(165, ...[descParts.length, descParts.length - 1, descParts.length - 2].filter((n) => n > 0).map((n) => plain(`${car.titleYear} ${cn.from} под заказ: ${descParts.slice(0, n).join(', ')}. Цена ${from}${price(car.priceRub)} ${car.priceLabel}.`)));
   car.metaDescription = desc;
   const waText = encodeURIComponent(`Здравствуйте! Интересует ${car.titleYear} за ${num(car.priceRub).replace(/\u00a0/g, ' ')} ₽ (${site.url}${car.url})`);
-  const wa = site.socials.whatsapp ? `${site.socials.whatsapp.url}?text=${waText}` : null;
   const passing = car.isPassing;
   const fee = car.priceBreakdown.find((r) => r.key === 'recycling_fee');
   // «Льготный утильсбор» — только если льгота не вызывает сомнений; иначе — нейтральная врезка под расчетом (data/car-flags.json)
@@ -113,12 +113,12 @@ function carPage(ctx, car) {
   const sim = similar(ctx, car);
   const destinations = ctx.cities.filter((city) => Number.isFinite(city.truck?.[car.truckClass]));
   const cities = destinations.slice(0, 8);
-  const telegram = site.socials.telegramManager || site.socials.telegram;
   const subject = `Заявка на ${car.titleYear} (${car.id})`;
   const cta = (text, size) => btn(text, R.contacts, {
     modal: 'request', subject, size, block: !size,
     attrs: {
-      'data-modal-title': 'Заявка на ' + car.titleYear,
+      // заказ «такого же» — это подбор похожих машин: заголовок обещает подборку, а не «заявку»
+      'data-modal-title': `Получите от 10 актуальных вариантов ${car.title}${car.year ? ` ${car.year} года` : ''}`,
       'data-modal-text': 'Оставьте контакты. Менеджер проверит автомобиль и пришлет расчет до вашего города.',
       'data-modal-car': [car.titleFull, car.year].filter(Boolean).join(', '),
       'data-modal-label': 'Автомобиль из каталога',
@@ -195,11 +195,7 @@ function carPage(ctx, car) {
               <div class="buybox__actions">
                 ${cta('Заказать такой автомобиль')}
                 ${btn('Рассчитать стоимость', calculatorUrl, { variant: 'ghost', block: true, modal: 'car-delivery' })}
-                <div class="buybox__socials">
-                  ${wa ? btn('WhatsApp', wa, { variant: 'wa', iconName: 'whatsapp', attrs: { target: '_blank', rel: 'noopener' } }) : ''}
-                  ${telegram ? btn('Telegram', telegram.url, { variant: 'tg', iconName: 'telegram', attrs: { target: '_blank', rel: 'noopener', 'aria-label': telegram.name } }) : ''}
-                  ${site.socials.max ? btn('MAX', site.socials.max.url, { variant: 'ghost', iconName: 'max', attrs: { target: '_blank', rel: 'noopener' } }) : ''}
-                </div>
+                ${messengerLinks({ cls: 'buybox__socials', whatsappText: waText })}
               </div>
             </div>
             ${salesManagerCard(site)}
@@ -292,7 +288,7 @@ function carPage(ctx, car) {
 
     <div class="buybar">
       <div class="buybar__price">${from}${price(car.priceRub)}<small>${esc(car.priceLabel)}</small></div>
-      ${cta('Оставить заявку', 'sm')}
+      ${cta('Получить подборку', 'sm')}
     </div>`,
   };
 }

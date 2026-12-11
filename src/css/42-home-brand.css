@@ -40,7 +40,7 @@
   border-color: var(--action-line-on-dark);
 }
 
-.home-brand-preview :is(.btn--ghost, .btn--wa, .btn--tg):hover {
+.home-brand-preview .btn--ghost:hover {
   --btn-bg: color-mix(in srgb, currentColor 8%, transparent);
   --btn-bd: color-mix(in srgb, currentColor 38%, transparent);
   color: inherit;
@@ -65,10 +65,6 @@
 
 .home-brand-preview .mcalc__result.on-dark {
   --c-customs: var(--accent-on-dark);
-}
-
-.home-brand-preview :is(.btn--wa, .btn--tg) svg {
-  color: inherit;
 }
 
 @media (max-width: 560px) {

@@ -2,7 +2,7 @@
 title: Volkswagen Lamando L или Audi A3L из Китая: какой автомобиль выбрать в 2026 году?
 seoTitle: Volkswagen Lamando L или Audi A3L из Китая
 short: Volkswagen Lamando L и Audi A3L
-description: Сравниваем кузов, салон, модификации и особенности эксплуатации в России.
+description: Volkswagen Lamando L или Audi A3L из Китая: сравниваем внешность, салон, мотор и коробку, особенности эксплуатации в России и что проверить перед оплатой.
 date: 2026-11-05
 category: Страны и модели
 cover: assets/img/blog/volkswagen-lamando-l-ili-audi-a3l.webp

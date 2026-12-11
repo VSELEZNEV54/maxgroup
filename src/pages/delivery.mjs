@@ -581,7 +581,7 @@ function faqSection(city, faq, fill, tpl) {
             ${label('Вопросы и ответы')}
             <h2>${duo('Доставка', `в ${city.nameAcc}: частые вопросы`)}</h2>
             <p class="lead">${show(fill(tpl.faqLead))}</p>
-            ${requestBtn('Задать вопрос', { variant: 'dark', subject: `Вопрос о доставке в ${city.nameAcc}`, attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер в рабочее время.' } })}
+            ${requestBtn('Задать вопрос', { variant: 'dark', subject: `Вопрос о доставке в ${city.nameAcc}`, attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
           </div>
           <div class="split__body">${faqList(faq.map((x) => ({ q: wj(x.q), a: wj(x.a) })))}</div>
         </div>
@@ -697,8 +697,8 @@ function cityPage(ctx, city, idx, baseTpl, g, picks) {
       fields: ['name', 'phone', 'car', 'city'],
       city: city.name,
       cta: 'Получить расчет с доставкой',
-      panelTitle: `Авто под ключ в ${city.namePrep}`,
-      panelText: 'Ответим в рабочее время: варианты, цена во Владивостоке и доставка.',
+      panelTitle: `Рассчитаем авто под ключ в ${city.namePrep}`,
+      panelText: 'Пришлем варианты, цену во Владивостоке и стоимость доставки.',
     })}`,
   };
 }
@@ -969,8 +969,8 @@ function hubPage(ctx, d, g) {
       bg: 'assets/img/hero/city-towers.webp',
       fields: ['name', 'phone', 'car', 'city'],
       cta: 'Получить расчет с доставкой',
-      panelTitle: 'Авто под ключ в вашем городе',
-      panelText: 'Ответим в рабочее время: варианты, цена во Владивостоке и доставка.',
+      panelTitle: 'Рассчитаем авто под ключ в вашем городе',
+      panelText: 'Пришлем варианты, цену во Владивостоке и стоимость доставки.',
     })}`,
   };
 }

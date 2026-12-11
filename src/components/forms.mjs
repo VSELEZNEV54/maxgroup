@@ -1,14 +1,20 @@
 // Формы заявок. Бэкенда нет: отправка обрабатывается на фронте (js/main.js → состояние «успех» + ссылки в мессенджеры).
 // Согласие на обработку данных по умолчанию не отмечено: это должно быть действием посетителя.
+// Способ связи не спрашиваем: под кнопкой стоят ссылки в мессенджеры, чтобы написать без заявки.
+// Под кнопкой каждой формы — обещание PROMISE («Свяжемся в течение 15 минут»), его же выводит квиз.
 // Кнопка Telegram в блоке «Заявка принята» скрыта, пока нет личного адреса менеджера (site.socials.telegramManager):
 // канал компании для переписки не подходит. method="post" — чтобы при сбое скрипта телефон не попал в адресную строку.
 import { html, esc, u } from '../lib/core.mjs';
 import { icon } from '../lib/icons.mjs';
 import { selectControl } from './select.mjs';
+import { messengerLinks } from './messengers.mjs';
 
 let uid = 0;
 const nextId = (p) => `${p}-${++uid}`;
 export const resetFormIds = () => { uid = 0; };
+
+export const PROMISE = 'Свяжемся в течение 15 минут';
+export const promise = (cls = '') => html`<p class="form__promise${cls ? ' ' + cls : ''}">${icon('clock')}${PROMISE.replace('15 ', '15\u00a0')}</p>`;
 
 const FIELD = {
   email: (id) => html`<label class="field" for="${id}-email"><span class="field__label">Электронная почта (по желанию)</span>
@@ -41,24 +47,16 @@ const FIELD = {
         <span class="field__label">Комментарий</span>
         <textarea class="field__control" name="comment" id="${id}-comment" rows="3" placeholder="Пожелания по году, пробегу, комплектации"></textarea>
       </label>`,
-  contact: (id) => html`
-      <fieldset class="field" style="border:0;padding:0;margin:0">
-        <legend class="field__label">Как удобнее связаться</legend>
-        <div class="opts">
-          <label class="opt"><input type="radio" name="contact" value="Звонок" checked><span>Звонок</span></label>
-          <label class="opt"><input type="radio" name="contact" value="WhatsApp"><span>WhatsApp</span></label>
-          <label class="opt"><input type="radio" name="contact" value="Telegram"><span>Telegram</span></label>
-        </div>
-      </fieldset>`,
 };
 
 /**
  * Форма заявки.
  * @param {object} o
  * @param {string} o.subject  — тема заявки (уходит в текст сообщения)
- * @param {string[]} [o.fields] — порядок полей: name, phone, car, budget, city, comment, contact
+ * @param {string[]} [o.fields] — порядок полей: name, phone, car, budget, city, comment
  * @param {string} [o.cta] — текст кнопки
  * @param {string} [o.btn] — модификатор кнопки (btn--primary | btn--light | btn--dark)
+ * @param {boolean} [o.messengers] — false убирает кнопки мессенджеров под формой (в чате они уже есть)
  */
 export function leadForm(o = {}) {
   const id = nextId('f');
@@ -76,14 +74,16 @@ export function leadForm(o = {}) {
       </label>
       <span class="field__error" id="${id}-agree-error" role="alert">Отметьте согласие на обработку данных: без него заявку не отправить</span>
       <button class="btn ${o.btn || 'btn--primary'} btn--block" type="submit">${esc(cta)}</button>
+      ${promise()}
       ${o.note ? `<p class="form__note">${esc(o.note)}</p>` : ''}
+      ${o.messengers === false || o.fromChat ? '' : messengerLinks({ title: 'Или напишите в мессенджер', cls: 'form__messengers' })}
       <div class="form__success" role="status">
         <span class="label">Заявка принята</span>
-        <p class="h4" data-success-title>Спасибо! Менеджер свяжется с вами в рабочее время.</p>
+        <p class="h4" data-success-title>Спасибо! Менеджер свяжется с вами в течение 15 минут.</p>
         <p class="form__note">Это демонстрационная версия сайта: заявка никуда не отправлена. Чтобы связаться прямо сейчас, напишите нам в мессенджер.</p>
         <div class="btn-row">
-          <a class="btn btn--wa btn--sm" data-wa-link href="#" target="_blank" rel="noopener">${icon('whatsapp')} WhatsApp</a>
-          <a class="btn btn--tg btn--sm" data-tg-link href="#" target="_blank" rel="noopener" hidden>${icon('telegram')} Telegram</a>
+          <a class="btn btn--msg btn--sm" data-wa-link href="#" target="_blank" rel="noopener">${icon('whatsapp', 'social-icon--whatsapp')} WhatsApp</a>
+          <a class="btn btn--msg btn--sm" data-tg-link href="#" target="_blank" rel="noopener" hidden>${icon('telegram', 'social-icon--telegram')} Telegram</a>
         </div>
       </div>
     </form>`;

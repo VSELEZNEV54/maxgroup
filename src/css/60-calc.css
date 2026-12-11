@@ -910,10 +910,12 @@ a.calc-chip:hover {
   }
 }
 
-/* пока калькулятор на экране, общая нижняя пилюля сайта убирается (класс ставит js/calc.js) */
-.calc-in-view .dock {
-  transform: translate(-50%, calc(100% + 32px));
-  visibility: hidden;
+/* до 900px, пока калькулятор на экране, место «острова» занимает плашка с итогом .calc-dock (класс ставит js/calc.js) */
+@media (max-width: 900px) {
+  .calc-in-view .dock {
+    transform: translate(-50%, calc(100% + 32px));
+    visibility: hidden;
+  }
 }
 
 /* --- Нижняя плашка с итогом (мобильные) ------------------------------------------ */

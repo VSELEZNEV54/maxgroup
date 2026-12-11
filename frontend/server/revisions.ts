@@ -32,6 +32,20 @@ export function validValue(s:Slot, value:unknown) {
     case 'number': return numeric(value);
     case 'rubles': return numeric(value)&&Number.isSafeInteger(value)&&Number(value)>0;
     case 'matrix': return sameMatrix(s.value,value);
+    case 'image': {
+      if(!value||typeof value!=='object'||Array.isArray(value))return false;
+      const v=value as Record<string,unknown>;
+      const size=(n:unknown)=>n===undefined||(Number.isSafeInteger(n)&&Number(n)>0&&Number(n)<=10000);
+      return Object.keys(v).every(k=>['src','width','height'].includes(k)) && typeof v.src==='string'
+        && /^\/api\/office\/asset\/[0-9a-f]{64}\/[A-Za-z0-9_.-]{1,80}$/.test(v.src) && size(v.width) && size(v.height);
+    }
+    case 'blocks': {
+      if(!value||typeof value!=='object'||Array.isArray(value))return false;
+      const keys=new Set((s.value as {key:string}[]).map(b=>b.key));
+      const v=value as Record<string,unknown>;
+      const list=(l:unknown)=>Array.isArray(l)&&l.length<=keys.size&&new Set(l).size===l.length&&l.every(k=>typeof k==='string'&&keys.has(k));
+      return Object.keys(v).every(k=>['order','hidden','deleted'].includes(k)) && list(v.order??[]) && list(v.hidden??[]) && list(v.deleted??[]);
+    }
     case 'tiers': {
       const base=s.value as (number|null)[][];
       if(!Array.isArray(value)||!value.length||value.length>128)return false;
@@ -44,8 +58,8 @@ export function validValue(s:Slot, value:unknown) {
 }
 export async function saveRevision(body:Record<string,unknown>, account:string) {
   const path=field(body.path,512,'Страница',true);
-  const author=field(body.author,150,'Ответственный',true);
-  const title=field(body.title,180,'Название изменений',true);
+  const author=field(body.author||account,150,'Ответственный',true);
+  const title=field(body.title||'Правка в панели',180,'Название изменений',true);
   if(!/^[0-9]+$/.test(String(body.expected)))throw new InputError('Обновите редактор.',409);
   return transaction(async c=>{
     const lot=/^@lot\/[1-9]\d{0,15}$/.test(path);

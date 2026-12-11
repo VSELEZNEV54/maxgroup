@@ -16,4 +16,8 @@
   --accent-soft: color-mix(in srgb, var(--accent) 8%, transparent);
   --accent-on-dark: color-mix(in srgb, var(--accent), white 64%);
   accent-color: var(--accent);
+  /* фирменные заливки мессенджеров: кнопки «Связаться в мессенджере», нижняя панель и чат */
+  --fill-whatsapp: linear-gradient(135deg, #60d669, #1faf38);
+  --fill-telegram: linear-gradient(135deg, #2aabee, #229ed9);
+  --fill-max: linear-gradient(135deg, #2e4eeb, #7d18ee);
 }

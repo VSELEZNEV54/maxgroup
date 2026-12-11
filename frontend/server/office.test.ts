@@ -8,6 +8,8 @@ import {pool} from './db.ts';
 import {recordLead} from './leads.ts';
 import {dashboard} from './dashboard.ts';
 import {saveRevision} from './revisions.ts';
+import {leadDetail,leadList,leadsCsv,retryDelivery,updateLead} from './office-leads.ts';
+import {discardDraft,pageList,publishDraft,saveDraft,storeImage} from './office-pages.ts';
 import {importFeed,mirrorPhoto} from './catalog.ts';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -189,6 +191,36 @@ test('page history, named changes and restoration preserve previous versions',as
  assert.equal(items[0].origin,'restore');assert.equal(items[1].changes[key],'Отредактированный оффер');assert.equal(items[0].restored_from,r.id);
 });
 
+test('page draft keeps editor operations off the site until one publication',async()=>{
+ const {rows:[r]}=await pool.query("SELECT r.current_id,v.changes,l.fields FROM office.resource r JOIN office.revision v ON v.id=r.current_id JOIN office.layout l ON l.hash=v.layout WHERE r.path='/'");
+ const fields=r.fields as Record<string,{kind:string;value:unknown}>;
+ const text=Object.keys(fields).find(k=>fields[k].kind==='text')!,image=Object.keys(fields).find(k=>fields[k].kind==='image')!;
+ const keys=(fields['@blocks'].value as {key:string}[]).map(b=>b.key);
+ assert.ok(image&&keys.length>2);
+ await assert.rejects(()=>saveDraft({path:'/',changes:{[image]:{src:'https://example.org/x.jpg'}}},'qa'),/Проверьте/);
+ await assert.rejects(()=>saveDraft({path:'/',changes:{'@blocks':{order:['missing:1']}}},'qa'),/Проверьте/);
+ await assert.rejects(()=>saveDraft({path:'/',changes:{missing:'x'}},'qa'),/нельзя изменить/);
+ await assert.rejects(()=>storeImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')),/JPG, PNG или WebP/);
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+ const {url}=await storeImage(png);
+ assert.match(url,/^\/api\/office\/asset\/[0-9a-f]{64}\/photo\.png$/);
+ const blocks={order:[keys[1],keys[0],...keys.slice(2)],hidden:[keys[2]],deleted:[]};
+ let {draft}=await saveDraft({path:'/',changes:{[text]:'Черновой оффер',[image]:{src:url,width:1,height:1},'@blocks':blocks}},'qa');
+ assert.equal(Object.keys(draft).length,3);
+ assert.equal((await pool.query("SELECT current_id FROM office.resource WHERE path='/'")).rows[0].current_id,r.current_id);
+ ({draft}=await saveDraft({path:'/',changes:{[text]:r.changes[text]??null}},'qa'));
+ assert.equal(Object.hasOwn(draft,text),false);
+ assert.equal((await pageList()).pages.find(p=>p.path==='/')?.draft,true);
+ await publishDraft({path:'/'},'qa');
+ const {rows:[after]}=await pool.query("SELECT v.id,v.changes,v.title,v.author FROM office.resource r JOIN office.revision v ON v.id=r.current_id WHERE r.path='/'");
+ assert.deepEqual(after.changes['@blocks'],blocks);assert.equal(after.changes[image].src,url);
+ assert.match(after.title,/фото: 1/);assert.equal(after.author,'qa');
+ assert.equal((await pool.query("SELECT 1 FROM office.draft WHERE path='/'")).rowCount,0);
+ await assert.rejects(()=>publishDraft({path:'/'},'qa'),/нет неопубликованных/);
+ await saveDraft({path:'/',changes:{'@blocks':null}},'qa');await discardDraft({path:'/'});
+ assert.equal((await pool.query("SELECT 1 FROM office.draft WHERE path='/'")).rowCount,0);
+ await saveRevision({path:'/',expected:after.id,restore:r.current_id},'qa');
+});
 test('public Next.js forms, CRM delivery, editorial publication and server-rendered totals',async(t)=>{
  const origin='http://127.0.0.1:3301';
  const app=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'3301',HOSTNAME:'127.0.0.1',
@@ -325,4 +357,43 @@ test('office catalog combines make, model and year and gives the selected lot it
   assert.ok(detail.photos.includes(car.photo));
   assert.equal(detail.photoKind, 'lot');
   assert.equal((await dashboard({...filters, 'year-min':String(lot.year+1)}, operator)).cars.length,0);
+});
+
+test('manager workflow keeps status history, comments, delivery review and a safe Excel export', async () => {
+  const phone='+7 999 000-55-11';
+  const {id}=await recordLead(lead({phone,name:'=HYPERLINK("x")',form_tag:'callback',form_id:'contacts.callback',utm_source:'yandex'}));
+  const before=await leadList({search:'000-55-11'});
+  assert.equal(before.rows.length,1);
+  assert.equal(before.rows[0].status,'new');
+  assert.ok(before.stats.waiting>=1);
+  const moved=await updateLead(id,{status:'work',comment:'Перезвонить после 15:00'},'manager');
+  assert.equal(moved?.status,'work');
+  assert.deepEqual(moved?.notes.map(n=>[n.kind,n.body]),[['comment','Перезвонить после 15:00'],['status','Новая → В работе']]);
+  await updateLead(id,{status:'work'},'manager');
+  assert.equal((await leadDetail(id))?.notes.length,2,'repeating the same status adds no history');
+  assert.equal((await leadList({status:'work',search:'000-55-11'})).rows.length,1);
+  assert.equal((await leadList({status:'new',search:'000-55-11'})).rows.length,0);
+  await assert.rejects(()=>updateLead(id,{status:'unknown'},'manager'),/статус/);
+  await assert.rejects(()=>updateLead(id,{},'manager'),/Нет изменений/);
+
+  await pool.query("UPDATE leads_delivery SET status='review',attempts=8,error='CRM отклонила запрос (HTTP 401)' WHERE lead_id=$1",[id]);
+  assert.equal((await leadList({search:'000-55-11'})).rows[0].problem,true);
+  const enabled=process.env.CRM_ENABLED;
+  process.env.CRM_ENABLED='0';
+  await assert.rejects(()=>retryDelivery(id,'amo','manager'),/выключена/);
+  process.env.CRM_ENABLED='1';
+  try {
+    const crm=(await pool.query('SELECT crm FROM leads_delivery WHERE lead_id=$1 LIMIT 1',[id])).rows[0]?.crm;
+    if (crm) {
+      const retried=await retryDelivery(id,crm,'manager');
+      assert.equal(retried?.deliveries.find(d=>d.crm===crm)?.status,'pending');
+      await assert.rejects(()=>retryDelivery(id,crm,'manager'),/уже в очереди/);
+    }
+  } finally { if (enabled===undefined) delete process.env.CRM_ENABLED; else process.env.CRM_ENABLED=enabled; }
+
+  const csv=await leadsCsv({search:'000-55-11'});
+  assert.ok(csv.startsWith('\ufeff"Дата'));
+  assert.match(csv,/"8 \(999\) 000-55-11"/);
+  assert.match(csv,/"'=HYPERLINK\(""x""\)"/,'a formula in a visitor field stays text');
+  assert.match(csv,/"В работе"/);
 });

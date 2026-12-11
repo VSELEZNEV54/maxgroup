@@ -7,6 +7,26 @@ import { carsBlock, catalogLandingHead, catalogOrderHeadline, directoryFilters, 
 import { miniCalcSection } from '../components/calc.mjs';
 import { R } from '../routes.mjs';
 import { brandPhoto, modelPhoto } from '../data/catalog-photos.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+
+// Витрины «из всех стран» (/catalog/brands/…) отдает Next.js по таблице категорий. Ссылаемся на них,
+// только когда машины марки или модели есть в нескольких странах: иначе витрина повторяет страницу страны.
+let allMarketLandings;
+function allMarkets(brand, model = '') {
+  if (!allMarketLandings) {
+    allMarketLandings = new Map();
+    const file = 'data/seo-migration/catalog-taxonomy.tsv.gz';
+    if (existsSync(file)) {
+      const [head, ...rows] = gunzipSync(readFileSync(file)).toString('utf8').trimEnd().split(/\r?\n/).map((line) => line.split('\t'));
+      const col = (name) => head.indexOf(name);
+      for (const row of rows) {
+        if (row[col('scope')] === 'all') allMarketLandings.set(`${row[col('brand')]}/${row[col('model')]}`, row[col('target_path')]);
+      }
+    }
+  }
+  return allMarketLandings.get(`${brand}/${model}`);
+}
 
 const HOME = { name: 'Главная', url: R.home };
 const CATALOG = { name: 'Каталог', url: R.catalog };
@@ -176,8 +196,8 @@ function listingTail(ctx, { cases = [], faq = [], faqTopic, seo, links = [], cta
           <div class="split__sticky"${reveal()}>
             ${label('Вопросы и ответы')}
             <h2>${faqTopic ? duo('Частые вопросы', faqTopic) : duo('Частые', 'вопросы')}</h2>
-            <p class="lead">Не нашли ответ? Спросите менеджера: ответим в рабочее время.</p>
-            ${btn('Задать вопрос', R.contacts, { variant: 'dark', modal: 'request', subject: 'Вопрос менеджеру', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер в рабочее время.' } })}
+            <p class="lead">Не нашли ответ? Спросите менеджера: ответим в течение 15 минут.</p>
+            ${btn('Задать вопрос', R.contacts, { variant: 'dark', modal: 'request', subject: 'Вопрос менеджеру', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
           </div>
           <div class="split__body">${faqList(faq)}</div>
         </div>
@@ -251,6 +271,8 @@ function hubPage(ctx) {
     priority: 0.9,
     changefreq: 'daily',
     images: images(cars),
+    ogImage: catalogHeroVideo.poster,
+    ogAlt: 'Honda N-Box из Японии на вечерней улице',
     jsonld: [itemListLd(ctx.site, 'Каталог автомобилей из Азии', cars.slice(0, 24).map((x) => ({ url: x.url, name: x.titleYear }))), faqLd(faq)].filter(Boolean),
     render: () => html`
     ${catalogLandingHead({
@@ -273,6 +295,16 @@ function hubPage(ctx) {
           ${chips(ctx.brandsOf(cn.slug).map((b) => ({ name: b.name, url: b.url, count: b.count })))}
         </div>`;
         })}
+        ${(() => {
+          const shared = Object.values(groupBy(ctx.brands.filter((b) => b.cars.length), (b) => b.slug))
+            .filter((list) => list.length > 1 && allMarkets(list[0].slug))
+            .map((list) => ({ name: `${list[0].name} из всех стран`, url: allMarkets(list[0].slug), count: list.reduce((n, b) => n + b.count, 0) }));
+          return shared.length ? html`
+        <div class="linkblock">
+          <h3 class="h4">Марки из нескольких стран</h3>
+          ${chips(shared)}
+        </div>` : '';
+        })()}
         <div class="linkblock">
           <h3 class="h4">Модели с примерами автомобилей</h3>
           ${chips(withExamples.map((m) => ({ name: `${m.brand} ${m.name}`, url: m.url, count: m.count })))}
@@ -416,6 +448,7 @@ function brandPage(ctx, b) {
   const faq = c.faq || [];
   const crumbsList = [HOME, CATALOG, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }, { name: b.name, url: b.url }];
   const elsewhere = ctx.brands.filter((x) => x.slug === b.slug && x.country !== b.country);
+  const everywhere = b.cars.length && elsewhere.some((x) => x.cars.length) && allMarkets(b.slug);
   const siblings = ctx.brandsOf(b.country).filter((x) => x.slug !== b.slug);
   const cases = ctx.cases.filter((x) => new RegExp(`^${b.name}\\b`, 'i').test(x.name));
   const pw = priceWords(b, ctx.build.year);
@@ -475,7 +508,7 @@ function brandPage(ctx, b) {
       seo: md(ctx, c.seo),
       links: [
         { title: `Модели ${b.name} ${cn.from}`, items: modelLinks.map((m) => ({ name: `${b.name} ${m.name}`, url: m.url })) },
-        { title: `${b.name} из других стран`, items: elsewhere.map((x) => ({ name: `${x.name} ${ctx.countryBySlug[x.country].from}`, url: x.url })) },
+        { title: `${b.name} из других стран`, items: [...(everywhere ? [{ name: `${b.name} из всех стран`, url: everywhere }] : []), ...elsewhere.map((x) => ({ name: `${x.name} ${ctx.countryBySlug[x.country].from}`, url: x.url }))] },
         { title: `Другие марки ${cn.from}`, items: siblings.map((x) => ({ name: x.name, url: x.url })) },
         { title: 'Подборки', items: ctx.selections.filter((s) => s.cars.some((x) => x.brandSlug === b.slug && x.country === b.country)).map((s) => ({ name: s.name, url: s.url })) },
         usefulPosts(ctx, [[cn.navTitle, 2], ...(COUNTRY_TAGS[cn.slug] || []), [b.name, 3], ...b.models.map((m) => [`${b.name} ${m.name}`, 3]), ...carTags(b.cars, 2)]),
@@ -497,6 +530,7 @@ function modelPage(ctx, m) {
   const crumbsList = [HOME, CATALOG, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }, { name: m.brand, url: brand.url }, { name: m.name, url: m.url }];
   const siblings = brand.models.filter((x) => x.slug !== m.slug);
   const elsewhere = ctx.models.filter((x) => x.slug === m.slug && x.brandSlug === m.brandSlug && x.country !== m.country);
+  const everywhere = m.cars.length && elsewhere.some((x) => x.cars.length) && allMarkets(m.brandSlug, m.slug);
   const body = m.cars[0]?.body;
   const alike = ctx.models.filter((x) => x !== m && x.cars[0]?.body === body && Math.abs(x.priceFrom - m.priceFrom) < m.priceFrom * 0.45).slice(0, 8);
   const cases = ctx.cases.filter((x) => x.name.toLowerCase().includes(name.toLowerCase()));
@@ -569,7 +603,7 @@ function modelPage(ctx, m) {
       seo: md(ctx, c.seo),
       links: [
         { title: `Другие модели ${m.brand} ${cn.from}`, items: siblings.map((x) => ({ name: `${x.brand} ${x.name}`, url: x.url })) },
-        { title: `${name} из других стран`, items: elsewhere.map((x) => ({ name: `${name} ${ctx.countryBySlug[x.country].from}`, url: x.url })) },
+        { title: `${name} из других стран`, items: [...(everywhere ? [{ name: `${name} из всех стран`, url: everywhere }] : []), ...elsewhere.map((x) => ({ name: `${name} ${ctx.countryBySlug[x.country].from}`, url: x.url }))] },
         { title: 'Похожие модели', items: alike.map((x) => ({ name: `${x.brand} ${x.name}`, url: x.url })) },
         { title: 'Разделы каталога', items: [{ name: `Все ${m.brand} ${cn.from}`, url: brand.url }, { name: `Авто ${cn.from}`, url: R.country(cn.slug) }, ...ctx.selections.filter((s) => s.cars.some((x) => x.modelSlug === m.slug && x.brandSlug === m.brandSlug)).slice(0, 6).map((s) => ({ name: s.name, url: s.url }))] },
         // для модели важнее ее собственные признаки (гибрид, минивэн, льгота), чем общие статьи о стране

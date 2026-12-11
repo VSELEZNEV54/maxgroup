@@ -235,7 +235,7 @@ function contactGrid(ctx, { alt, tag = 'h2', hoursLink } = {}) {
               <p class="co-info__sub">${esc(main.department)} · звонки в рабочие часы офиса</p>
               <div class="co-info__foot">
                 <a class="btn btn--dark btn--sm" href="tel:${main.tel}">${icon('phone')} Позвонить</a>
-                ${btn('Заказать звонок', R.contacts, { variant: 'ghost', size: 'sm', modal: 'request', subject: 'Обратный звонок', attrs: { 'data-modal-title': 'Перезвоним в рабочее время', 'data-modal-text': `Оставьте номер, и менеджер перезвонит в часы работы офиса: ${c.hours} по Владивостоку.`, 'data-modal-label': 'Звонок' } })}
+                ${btn('Заказать звонок', R.contacts, { variant: 'ghost', size: 'sm', modal: 'request', subject: 'Обратный звонок', attrs: { 'data-modal-title': 'Перезвоним в течение 15 минут', 'data-modal-text': `Оставьте номер, и менеджер перезвонит. Часы работы офиса: ${c.hours} по Владивостоку.`, 'data-modal-label': 'Звонок' } })}
               </div>
             </div>
             <div class="co-info"${reveal(2)}>
@@ -248,9 +248,9 @@ function contactGrid(ctx, { alt, tag = 'h2', hoursLink } = {}) {
               ${label('Мессенджеры и почта')}
               ${c.email ? `<a class="co-info__mid" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}
               <div class="co-info__foot">
-                ${s.whatsapp ? `<a class="btn btn--wa btn--sm" ${extLink(s.whatsapp.url)}>${icon('whatsapp')} WhatsApp</a>` : ''}
-                ${tg ? `<a class="btn btn--tg btn--sm" ${extLink(tg.url)}>${icon('telegram')} ${s.telegramManager ? 'Telegram' : 'Telegram-канал'}</a>` : ''}
-                ${s.max ? `<a class="btn btn--ghost btn--sm" ${extLink(s.max.url)}>${icon('max')} MAX</a>` : ''}
+                ${s.whatsapp ? `<a class="btn btn--msg btn--sm" ${extLink(s.whatsapp.url)}>${icon('whatsapp', 'social-icon--whatsapp')} WhatsApp</a>` : ''}
+                ${tg ? `<a class="btn btn--msg btn--sm" ${extLink(tg.url)}>${icon('telegram', 'social-icon--telegram')} ${s.telegramManager ? 'Telegram' : 'Telegram-канал'}</a>` : ''}
+                ${s.max ? `<a class="btn btn--msg btn--sm" ${extLink(s.max.url)}>${icon('max', 'social-icon--max')} MAX</a>` : ''}
               </div>
             </div>
           </div>
@@ -625,7 +625,7 @@ function contactsPage(ctx) {
               <a class="co-man__phone" href="tel:${esc(salesPhone.tel)}">${esc(salesPhone.label)}</a>
             </div>
             <div class="co-man__actions">
-              ${site.socials.whatsapp ? `<a class="btn btn--wa btn--sm" ${extLink(site.socials.whatsapp.url)} aria-label="Написать в отдел продаж в WhatsApp">${icon('whatsapp')} WhatsApp</a>` : ''}
+              ${site.socials.whatsapp ? `<a class="btn btn--msg btn--sm" ${extLink(site.socials.whatsapp.url)} aria-label="Написать в отдел продаж в WhatsApp">${icon('whatsapp', 'social-icon--whatsapp')} WhatsApp</a>` : ''}
               <a class="btn btn--ghost btn--sm" href="tel:${esc(salesPhone.tel)}" aria-label="Позвонить в отдел продаж">${icon('phone')} Позвонить</a>
             </div>
           </article>`)}
@@ -685,7 +685,7 @@ function contactsPage(ctx) {
           <div class="co-ask__panel"${reveal(1)}>
             <h3>${esc(t.form.panelTitle)}</h3>
             <p>${typo(t.form.panelText)}</p>
-            ${leadForm({ subject: 'Сообщение со страницы «Контакты»', fields: ['name', 'phone', 'email', 'comment', 'contact'], cta: t.form.cta, btn: 'btn--primary' })}
+            ${leadForm({ subject: 'Сообщение со страницы «Контакты»', fields: ['name', 'phone', 'email', 'comment'], cta: t.form.cta, btn: 'btn--primary' })}
           </div>
         </div>
       </div>
@@ -875,7 +875,7 @@ function faqPage(ctx) {
         { k: 'Ставки и сроки', v: `на ${asOf}` },
       ],
       actions:
-        btn('Задать свой вопрос', R.contacts, { modal: 'request', subject: 'Вопрос менеджеру (FAQ)', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер в рабочее время.', 'data-modal-label': 'Вопрос' } }) +
+        btn('Задать свой вопрос', R.contacts, { modal: 'request', subject: 'Вопрос менеджеру (FAQ)', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.', 'data-modal-label': 'Вопрос' } }) +
         btn('Калькулятор', R.calculator, { variant: 'ghost' }),
     })}
 
@@ -1089,7 +1089,7 @@ function privacyPage(ctx) {
         </div>
       </div>
     </section>
-    ${ctaBand(ctx, { subject: 'Заявка со страницы политики конфиденциальности', label: 'Связаться', title: duo('Остались вопросы?', 'Напишите или позвоните нам'), text: 'По вопросам обработки персональных данных и по любым вопросам о заказе автомобиля оставьте контакты, и менеджер свяжется с вами в рабочее время.', panelTitle: 'Свяжемся в рабочее время', fields: ['name', 'phone', 'comment'], cta: 'Отправить' })}
+    ${ctaBand(ctx, { subject: 'Заявка со страницы политики конфиденциальности', label: 'Связаться', title: duo('Остались вопросы?', 'Напишите или позвоните нам'), text: 'По вопросам обработки персональных данных и по любым вопросам о заказе автомобиля оставьте контакты, и менеджер свяжется с вами.', panelTitle: 'Ответим на вопросы о данных и заказе', fields: ['name', 'phone', 'comment'], cta: 'Отправить' })}
     <script>${TOC_JS}</script>`,
   };
 }

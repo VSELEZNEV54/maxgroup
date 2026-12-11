@@ -40,8 +40,8 @@ export async function categoryStock(category: Category, page: number) {
   if (category.scope !== 'all') filters.push('l.country = $' + values.push(category.scope));
   const offset = values.push((page - 1) * pageSize);
   // Mirror catalog_lots() publication and parent privacy checks, including expiry of model offers.
-  const {rows} = await pool.query<StockRow>(`
-    SELECT l.external_id AS id, COALESCE(NULLIF(l.editor_name, ''), l.name) AS title,
+  const {rows} = await pool.query<StockRow & {total: number; lowest: string | null; countries: string[]; models: string[]}>(`
+    WITH stock AS (SELECT l.id AS pk, l.country, l.model, l.external_id AS id, COALESCE(NULLIF(l.editor_name, ''), l.name) AS title,
       '/' || substr(p.url_path, length(site.url_path) + 1) || l.slug || '/' AS url,
       l.year, l.mileage, l.attributes->>'auctionGrade' AS grade, l.attributes->'photos'->>0 AS photo,
       COALESCE(l.editor_price, l.rule_price, l.price)::text AS amount, l.price_label,
@@ -62,8 +62,15 @@ export async function categoryStock(category: Category, page: number) {
     WHERE l.available AND l.source_present AND ${filters.join(' AND ')}
       AND (l.source <> 'model-offers' OR l.attributes->'expiresAt' > to_jsonb((extract(epoch FROM now()) * 1000)::bigint))
       AND NOT EXISTS (SELECT 1 FROM wagtailcore_pageviewrestriction v JOIN wagtailcore_page ancestor ON ancestor.id = v.page_id
-                      WHERE p.path LIKE ancestor.path || '%')
-    ORDER BY l.id DESC LIMIT ${pageSize + 1} OFFSET $${offset}
+                      WHERE p.path LIKE ancestor.path || '%'))
+    -- The whole category's size and lowest full price feed the page title and description.
+    SELECT stock.*, (count(*) OVER ())::int AS total,
+      (min(amount::numeric) FILTER (WHERE NOT partial) OVER ())::text AS lowest,
+      (SELECT array_agg(DISTINCT country ORDER BY country) FROM stock) AS countries,
+      (SELECT array_agg(DISTINCT model ORDER BY model) FROM stock) AS models
+    FROM stock ORDER BY pk DESC LIMIT ${pageSize + 1} OFFSET $${offset}
   `, values);
-  return {cards: rows.slice(0,pageSize).map(card), more: rows.length > pageSize};
+  return {cards: rows.slice(0,pageSize).map(card), more: rows.length > pageSize,
+    total: rows[0]?.total ?? 0, lowest: rows[0]?.lowest ? Number(rows[0].lowest) : null,
+    countries: rows[0]?.countries ?? [], models: rows[0]?.models ?? []};
 }

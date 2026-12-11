@@ -310,14 +310,18 @@ def published_categories():
     # Match live catalog stock, including offer expiry and the privacy of the parent page.
     groups = catalog_lots().order_by().values_list("country", "brand", "model").annotate(Count("pk"))
     landings = category_landings()
-    counts = {}
+    counts, sources = {}, {}
     for country, brand, model, amount in groups.iterator():
         for scope in ("all", country):
             for segment in ((model, "") if model else ("",)):
                 path = landings.get((scope, brand, segment))
                 if path:
                     counts[path] = counts.get(path, 0) + amount
-    return counts
+                    if scope == "all":
+                        sources.setdefault(path, set()).add(country)
+    # An all-markets landing stocked from one market repeats that market's page and points its canonical there
+    # (frontend/server/category-page.ts). It returns to the sitemap once a second market has stock.
+    return {path: amount for path, amount in counts.items() if len(sources.get(path, ())) != 1}
 
 
 def site_path(site, page):

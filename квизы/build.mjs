@@ -255,13 +255,20 @@ function page(m) {
 }
 
 function hub() {
+  const desc = 'Квизы Макс Групп для рекламы: клиент выбирает модель, отвечает на несколько вопросов и получает подборку автомобилей с расчетом стоимости под ключ.';
+  const scene = sceneFor(MODELS[0].slug);
+  const cover = scene ? `assets/img/renders/${scene.file}.webp` : `assets/img/${MODELS[0].slug}.webp`;
   return `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Квизы подбора | Макс Групп</title>
+<meta name="description" content="${esc(desc)}">
 <meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="Квизы подбора Макс Групп">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${cover}">
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48">
 <link rel="stylesheet" href="assets/site-palette.css">
 <link rel="stylesheet" href="assets/quiz.css">

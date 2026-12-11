@@ -5,6 +5,8 @@ import { html, esc, typo, u, a, attrs, fileExists, img, imgSize, price as rubPri
 import { selectControl } from './select.mjs';
 import { inventoryCounts, ranked } from './catalog-filters.mjs';
 import { icon } from '../lib/icons.mjs';
+import { messengerLinks } from './messengers.mjs';
+import { promise } from './forms.mjs';
 import { R } from '../routes.mjs';
 import { modelParts } from '../data/model-offers.mjs';
 
@@ -224,15 +226,6 @@ export function quizSection(ctx, { country = '', brand = '', model = '', subject
                   <span class="field__error" id="quiz-phone-error" role="alert">Укажите номер полностью: 10 цифр после +7</span>
                 </label>
               </div>
-              <fieldset class="quiz__contact">
-                <legend class="field__label">Как удобнее связаться</legend>
-                <div class="opts">
-                  ${opt('contact', 'WhatsApp', 'WhatsApp', { checked: true })}
-                  ${opt('contact', 'Telegram', 'Telegram')}
-                  ${opt('contact', 'МАКС', 'МАКС')}
-                  ${opt('contact', 'Звонок', 'Звонок')}
-                </div>
-              </fieldset>
               <label class="check u-mt-4">
                 <input type="checkbox" name="agree" required aria-describedby="quiz-agree-error">
                 <span>Соглашаюсь на обработку персональных данных согласно <a href="${u(R.privacy)}" target="_blank">политике конфиденциальности</a></span>
@@ -245,14 +238,16 @@ export function quizSection(ctx, { country = '', brand = '', model = '', subject
               <button class="btn btn--primary" type="button" data-quiz-next>Далее</button>
               <button class="btn btn--primary" type="submit" data-quiz-submit hidden>Получить подборку</button>
             </div>
+            ${promise('quiz__promise')}
+            ${messengerLinks({ title: 'Или напишите в мессенджер', cls: 'quiz__messengers' })}
 
             <div class="form__success" role="status">
               <span class="label">Заявка принята</span>
-              <p class="h3" data-success-title>Спасибо! Подготовим подборку и расчет в рабочее время.</p>
+              <p class="h3" data-success-title>Спасибо! Свяжемся в течение 15 минут и пришлем подборку с расчетом.</p>
               <p data-quiz-result></p>
               <div class="btn-row">
                 <a class="btn btn--dark" href="${u(profile ? profile.pricesUrl : R.catalog)}" data-quiz-catalog><span data-quiz-catalog-text>${profile ? esc('Автомобили ' + profile.name) : 'Смотреть каталог'}</span></a>
-                <a class="btn btn--wa" data-wa-link href="#" target="_blank" rel="noopener">${icon('whatsapp')} WhatsApp</a>
+                <a class="btn btn--msg" data-wa-link href="#" target="_blank" rel="noopener">${icon('whatsapp', 'social-icon--whatsapp')} WhatsApp</a>
               </div>
               <p class="form__note">Это демонстрационная версия сайта: заявка никуда не отправлена.</p>
             </div>

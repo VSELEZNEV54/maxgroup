@@ -3,8 +3,9 @@ import gzip
 import hashlib
 import json
 import os
+import re
 from pathlib import PurePosixPath
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from django.db import connection, transaction
 from lxml import html
@@ -49,25 +50,67 @@ def mark_readonly(doc):
         node.set("data-office-locked", "")
 
 
+UPLOAD = re.compile(r"/api/office/asset/[0-9a-f]{64}/[A-Za-z0-9_.-]{1,80}")
+# Names for blocks without a heading, by the first class of the block.
+BLOCK_NAMES = {"page-head": "Шапка страницы и хлебные крошки", "brands-strip": "Логотипы марок",
+               "article-progress": "Полоса прогресса чтения", "q-hub__grid": "Список квизов", "q-hub__title": "Заголовок"}
+
+
+def block_label(section):
+    heading = first(section, "descendant-or-self::*[self::h1 or self::h2 or self::h3]")
+    text = " ".join(heading.text_content().split()) if heading is not None else ""
+    if not text:
+        text = section.get("aria-label") or BLOCK_NAMES.get((section.get("class") or "").split(" ")[0], "")
+    if not text:
+        text = " ".join(section.text_content().split())[:60] or "Блок без текста"
+    return text[:90]
+
+
+SKIP = {"script", "style", "noscript", "template", "svg", "select", "option", "textarea", "iframe", "video", "audio", "picture"}
+
+
+def units(node, locked):
+    if node in locked or node.tag in SKIP:
+        return
+    yield node
+    for child in node:
+        if isinstance(child.tag, str):
+            yield from units(child, locked)
+
+
 def mark(doc):
     fields = {}
     main = first(doc, "//main")
     if main is None:
         return fields
     tree = main.getroottree()
+    blocks = []
     for area, section in sections(main).items():
         base = tree.getpath(section)
-        for node in section.xpath("descendant-or-self::*[self::h1 or self::h2 or self::h3 or self::p or self::blockquote or self::button or self::a or self::section]"):
-            if node.xpath("ancestor-or-self::*[" + LOCKED + "]"):
+        # Every direct child of <main> is a block: the editor can move, hide or delete it.
+        if section.tag in ("script", "style", "template"):
+            continue
+        section.set("data-office-block", area)
+        blocks.append({"key": area, "label": block_label(section)})
+        for img in section.xpath(".//img[@src]"):
+            src = img.get("src")
+            if img.xpath("ancestor-or-self::*[" + LOCKED + "]") or not src.startswith("/") or src.startswith("//"):
                 continue
-            button = "btn" in node.classes
-            leaf = len(node) == 0 and (node.text or "").strip()
+            key = digest(f"{area}|{tree.getpath(img)[len(base):]}|image".encode())[:20]
+            img.set("data-office-image", key)
+            size = {k: int(img.get(k)) for k in ("width", "height") if (img.get(k) or "").isdigit()}
+            fields[key] = {"kind": "image", "label": (img.get("alt") or "").strip()[:90] or "Фото",
+                           "value": {"src": src, **size}}
+        locked = set(section.xpath("descendant-or-self::*[" + LOCKED + "]"))
+        for node in units(section, locked):
+            # Any element with its own leading text is editable. Inline children keep their markup.
+            own = (node.text or "").strip()
             text = " ".join(node.text_content().split())
             if node.tag == "section":
-                types = ["background"]
-            elif button:
-                types = ["button"] + (["text"] if leaf else [])
-            elif leaf and node.tag in {"h1", "h2", "h3", "p", "blockquote"}:
+                types = ["background"] + (["text"] if own else [])
+            elif "btn" in node.classes:
+                types = ["button"] + (["text"] if own else [])
+            elif own:
                 types = ["text"]
             else:
                 continue
@@ -76,6 +119,8 @@ def mark(doc):
                 node.set("data-office-" + kind, key)
                 fields[key] = {"kind": kind, "label": text[:90] or area,
                                "value": node.text.strip() if kind == "text" else ""}
+    if blocks:
+        fields["@blocks"] = {"kind": "blocks", "label": "Блоки страницы", "value": blocks}
     return fields
 
 
@@ -93,18 +138,20 @@ def tariff_fields(rules):
     return fields
 
 
-def register(cursor, path, title, body, fields, bundle=None):
+def register(cursor, path, title, body, fields, bundle=None, image=""):
     data = packed(fields)
     layout = digest((body or b"") + data.encode() + (bundle or "").encode())
     cursor.execute("SELECT latest_source FROM office.resource WHERE path=%s", [path])
     row = cursor.fetchone()
+    if row:
+        cursor.execute("UPDATE office.resource SET image=%s WHERE path=%s AND image<>%s", [image, path, image])
     if row and row[0] == layout:
         return
     cursor.execute("INSERT INTO office.layout VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                    [layout, gzip.compress(body, mtime=0) if body else None, data, bundle])
-    cursor.execute("""INSERT INTO office.resource(path,title,latest_source) VALUES(%s,%s,%s)
+    cursor.execute("""INSERT INTO office.resource(path,title,latest_source,image) VALUES(%s,%s,%s,%s)
         ON CONFLICT(path) DO UPDATE SET latest_source=excluded.latest_source,title=excluded.title
-        RETURNING current_id""", [path, title, layout])
+        RETURNING current_id""", [path, title, layout, image])
     current = cursor.fetchone()[0]
     cursor.execute("""INSERT INTO office.revision(path,layout,changes,origin,title,author,account)
         SELECT %s,%s,coalesce((SELECT changes FROM office.revision WHERE id=%s),'{}'),'code',%s,%s,'release'
@@ -146,7 +193,10 @@ def sync_release(entries):
             doc = read_document(path)
             fields = mark(doc)
             if fields:
-                register(cur, path, record["heading"], html.tostring(doc, encoding="utf-8"), fields, bundle)
+                # A relative og:image (quiz pages) is resolved against the page, as the public render does.
+                cover = urlsplit(urljoin(path, first(doc, "//meta[@property='og:image']/@content") or "")).path
+                register(cur, path, record["heading"], html.tostring(doc, encoding="utf-8"), fields, bundle,
+                         cover if "/assets/" in cover else "")
             if path == "/kalkulyator/":
                 rules = first(doc, "//script[@id='calc-rules']")
                 if rules is not None:
@@ -182,16 +232,70 @@ def editorial_source(path, doc, preview=False):
     return doc, json.loads(row[1])
 
 
-def apply_edits(doc, changes):
-    for kind in ("text", "background", "button"):
+def put_upload(img, value):
+    if not isinstance(value, dict) or not UPLOAD.fullmatch(str(value.get("src", ""))):
+        return
+    img.set("src", value["src"])
+    for attr in ("srcset", "sizes"):
+        img.attrib.pop(attr, None)
+    for attr in ("width", "height"):
+        if isinstance(value.get(attr), int):
+            img.set(attr, str(value[attr]))
+    # libxml2 does not treat <source> as void and nests the <img> inside it, so look for <picture> among ancestors.
+    picture = next(img.iterancestors("picture"), None)
+    if picture is not None:
+        picture.append(img)
+        for source in picture.xpath(".//source"):
+            source.drop_tree()
+
+
+def arrange(doc, value, preview=False):
+    """Order, hide and delete direct children of <main>. The preview keeps hidden blocks and marks them."""
+    main = first(doc, "//main")
+    if main is None or not isinstance(value, dict):
+        return
+    nodes = [n for n in main if isinstance(n.tag, str) and n.get("data-office-block")]
+    by_key = {n.get("data-office-block"): n for n in nodes}
+    keys = list(by_key)
+    order = [k for k in dict.fromkeys(value.get("order") or []) if k in by_key]
+    for i, key in enumerate(keys):
+        if key not in order:
+            previous = next((k for k in reversed(keys[:i]) if k in order), None)
+            order.insert(order.index(previous) + 1 if previous else 0, key)
+    children = list(main)
+    slots = sorted(children.index(n) for n in nodes)
+    for slot, key in zip(slots, order):
+        children[slot] = by_key[key]
+    for child in list(main):
+        main.remove(child)
+    main.extend(children)
+    for state in ("hidden", "deleted"):
+        for key in value.get(state) or []:
+            node = by_key.get(key)
+            if node is None:
+                continue
+            if preview:
+                node.set("data-office-" + state, "")
+            elif node.getparent() is not None:
+                node.getparent().remove(node)
+
+
+def apply_edits(doc, changes, preview=False):
+    for kind in ("text", "background", "button", "image"):
         for node in doc.xpath("//*[@data-office-" + kind + "]"):
             value = changes.get(node.get("data-office-" + kind))
             if value is None:
                 continue
             if kind == "text":
-                node.text = value
+                # With inline children only the leading text changes; the spaces around it stay.
+                old = node.text or ""
+                node.text = (old[:len(old) - len(old.lstrip())] + value + old[len(old.rstrip()):]) if len(node) else value
+            elif kind == "image":
+                put_upload(node, value)
             else:
                 node.set("style", (node.get("style") or "") + ";background:" + value + " !important")
+    if changes.get("@blocks"):
+        arrange(doc, changes["@blocks"], preview)
 
 
 def apply_tariffs(doc):

@@ -88,7 +88,7 @@ CERTBOT_EMAIL=почта@заказчика bash enable-site.sh stage new.maxgro
 |---|---|
 | Выпуск прошёл проверку | В журнале workflow есть строка «Выпуск … прошёл проверку». На сервере `maxgroup-compose ps` показывает все сервисы `healthy`. |
 | Публичные страницы | Главная, каталог Японии, Кореи и Китая, карточка лота, калькулятор, доставка, блог, 404. Телефон и компьютер. |
-| Вход в админку | `https://new.maxgroupvl.ru/admin/`, логин `LOCAL_ADMIN_USER`, пароль `LOCAL_ADMIN_PASSWORD` из `/srv/maxgroup/.env`. Затем создайте личные учётные записи сотрудникам. |
+| Вход в админку | `https://new.maxgroupvl.ru/admin/`, логин `LOCAL_ADMIN_USER`, пароль `LOCAL_ADMIN_PASSWORD` из `/srv/maxgroup/.env`. Сразу задайте владельцу свой пароль: `maxgroup-compose exec web python manage.py changepassword manager`. После этого пароль из `.env` перестаёт действовать. Стенд и рабочий домен используют одну базу, поэтому учётная запись с паролем сохраняется при переключении. Затем создайте личные учётные записи сотрудникам. |
 | Заявка | Отправить форму и сообщение из чата. Обращение появляется в журнале заявок со статусом «Сохранена локально». |
 | Редактирование | Изменить заголовок страницы в CMS, опубликовать, открыть анонимно, вернуть прежнюю версию. |
 | Копия базы | После первой ночи в `/srv/maxgroup/backups` есть файл `daily-*.dump`. |
@@ -200,6 +200,7 @@ DEPLOY_SSH=maxgroup-deploy bash deploy/push_release.sh
 | Журналы | `maxgroup-compose logs --tail=200 web frontend office-worker`; внешний Nginx — `/var/log/nginx/` |
 | Проверка CRM | `maxgroup-compose exec -T office-worker node server/check-crm.ts` |
 | Изменить настройку | `python3 make_env.py --set КЛЮЧ=значение`, затем `sudo -iu deploy bash /srv/maxgroup/current/deploy/activate.sh` |
+| Сменить пароль входа в админку | `maxgroup-compose exec web python manage.py changepassword логин`. Пароль вводится дважды и не отображается на экране. |
 | Копии базы | `/srv/maxgroup/backups`: перед каждым выпуском и ежедневно `daily-*.dump`, ежедневные хранятся 14 дней |
 | Освободить место | `docker image prune -af --filter until=720h` удаляет образы старше 30 дней, которые не использует ни один контейнер. При возврате к старому выпуску его образы снова загружаются из GHCR. |
 

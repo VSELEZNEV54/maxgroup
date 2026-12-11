@@ -9,6 +9,7 @@ from backend.leads.chat import reply
 from backend.web import health
 from backend.office.auth import session as office_session
 from backend.office import access as office_access
+from backend.office import pages as office_pages
 from backend.website import seo, views
 
 urlpatterns = [
@@ -16,6 +17,7 @@ urlpatterns = [
     path("_util/office/access/", office_access.context),
     path("_util/office/sign-in/", office_access.sign_in),
     path("_util/office/sign-out/", office_access.sign_out),
+    path("_util/office/page-seo/", office_pages.seo),
     path("health/", health),
     path("admin/", include(admin_urls)),
     path("documents/", include(document_urls)),

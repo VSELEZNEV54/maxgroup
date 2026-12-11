@@ -271,7 +271,7 @@ function servicesSection(ctx) {
               ${credit.banner.benefits.map((b) => `<span class="badge">${esc(b)}</span>`)}
             </div>
             <div class="credit__foot">
-              ${btn('Подобрать программу', R.service('avtokredit'), { variant: 'primary', modal: 'request', subject: 'Автокредит', attrs: { 'data-modal-title': 'Кредит на авто', 'data-modal-text': 'Оставьте заявку, и мы поможем с одобрением кредита в одном из банков-партнеров.', 'data-modal-label': 'Автокредит' } })}
+              ${btn('Подобрать программу', R.service('avtokredit'), { variant: 'primary', modal: 'request', subject: 'Автокредит', attrs: { 'data-modal-title': 'Подберем кредит на автомобиль', 'data-modal-text': 'Оставьте заявку, и мы поможем с одобрением кредита в одном из банков-партнеров.', 'data-modal-label': 'Автокредит' } })}
               <div class="banks" aria-label="Банки-партнеры">
                 ${credit.banks.map((b) => `<span>${img({ src: b.logo, alt: b.name, sizes: '120px' })}</span>`)}
               </div>

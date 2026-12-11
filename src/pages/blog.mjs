@@ -343,7 +343,7 @@ function indexPage(ctx) {
             ${label('Инструменты')}
             <h2>${duo('Посчитать и проверить', 'до покупки')}</h2>
             <p class="lead">${typo('Статьи объясняют правила. Эти разделы помогают применить их к конкретному автомобилю: посчитать платежи, прочитать аукционный лист и прикинуть доставку.')}</p>
-            ${btn('Спросить менеджера', R.contacts, { variant: 'dark', modal: 'request', subject: 'Вопрос из блога', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер в рабочее время.' } })}
+            ${btn('Спросить менеджера', R.contacts, { variant: 'dark', modal: 'request', subject: 'Вопрос из блога', attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
           </div>
           <div class="split__body blog-tools">
             ${toolsOf(ctx).map(
@@ -401,7 +401,7 @@ function authorBox(p) {
               </div>
               <div class="article-author__body">
                 <p class="article-author__text">${typo('Если в статье не хватило ответа на ваш случай, спросите менеджера: посчитаем платежи под конкретную машину.')}</p>
-                ${btn('Задать вопрос менеджеру', R.contacts, { variant: 'dark', size: 'sm', modal: 'request', subject: `Вопрос по статье «${shortTitle(p)}»`, attrs: { 'data-modal-title': 'Вопрос по статье', 'data-modal-text': 'Напишите, что хотите уточнить, и оставьте контакты. Ответим в рабочее время.' } })}
+                ${btn('Задать вопрос менеджеру', R.contacts, { variant: 'dark', size: 'sm', modal: 'request', subject: `Вопрос по статье «${shortTitle(p)}»`, attrs: { 'data-modal-title': 'Ответим на вопрос по статье', 'data-modal-text': 'Напишите, что хотите уточнить, и оставьте контакты.' } })}
               </div>
             </div>`;
 }

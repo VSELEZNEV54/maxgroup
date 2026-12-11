@@ -21,6 +21,26 @@ export async function session(req: IncomingMessage, token?: string): Promise<Ope
   let text='';for await (const chunk of reply) text+=chunk;
   return JSON.parse(text);
 }
+/** JSON request to an internal Django route on behalf of the signed-in operator. */
+export async function cms(req: IncomingMessage, path: string, method = 'GET', body?: unknown): Promise<{status: number; data: Record<string, unknown>}> {
+  const base=new URL(process.env.CMS_ORIGIN || 'http://web:8000');
+  const headers: Record<string,string> = {Host:req.headers.host || base.host, Cookie:req.headers.cookie || '', Accept:'application/json'};
+  const payload = body===undefined ? undefined : Buffer.from(JSON.stringify(body));
+  if (payload) {
+    headers['Content-Type']='application/json';
+    headers['X-CSRFToken']=String(req.headers['x-csrftoken'] || '');
+    for (const key of ['origin','referer']) if (typeof req.headers[key]==='string') headers[key]=req.headers[key] as string;
+  }
+  if(req.headers['x-forwarded-proto']==='https') headers['X-Forwarded-Proto']='https';
+  const reply=await new Promise<IncomingMessage>((resolve,reject)=>{
+    const call=(base.protocol==='https:'?https:http)(new URL(path,base),{method,headers,signal:AbortSignal.timeout(20000)},resolve);
+    call.on('error',reject).end(payload);
+  });
+  let text='';for await (const chunk of reply) text+=chunk;
+  let data: Record<string, unknown> = {};
+  try { data=JSON.parse(text); } catch { data={error:'Сервис временно недоступен.'}; }
+  return {status: reply.statusCode || 503, data};
+}
 export async function readPayload(req: NextApiRequest): Promise<Record<string,unknown>> {
   const parts: Buffer[]=[];let bytes=0;
   for await(const part of req) {
