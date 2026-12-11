@@ -18,13 +18,17 @@
   var ticking = false;
 
   // Нижний «остров» и панель покупки на карточке авто (.buybar, телефон) видны всегда:
-  // не прячутся ни вверху страницы, ни у форм, квиза, расчета, кнопок заказа и подвала.
-  if (dock) {
-    dock.classList.add('is-visible');
-    dock.inert = false;
+  // не прячутся у форм, квиза, расчета, кнопок заказа и подвала.
+  // На главной (data-dock-scroll) остров не закрывает кнопки первого экрана и появляется после прокрутки на полэкрана.
+  var dockOnScroll = !!dock && dock.hasAttribute('data-dock-scroll');
+  function showDock(visible) {
+    dock.classList.toggle('is-visible', visible);
+    dock.inert = !visible;
+    if (!visible) setSocials(false);
   }
+  if (dock && !dockOnScroll) showDock(true);
 
-  // «Соцсети» в нижнем «острове»: список всплывает вверх, закрывается кликом мимо и Escape
+  // «Соцсети» в нижнем «острове»: список всплывает вверх, закрывается кликом мимо, Escape и когда остров уходит
   var socialsBtn = $('[data-dock-socials]');
   var socialsList = socialsBtn && doc.getElementById(socialsBtn.getAttribute('aria-controls'));
   function setSocials(open) {
@@ -45,6 +49,7 @@
   function onScroll() {
     var y = window.scrollY;
     if (header) header.classList.toggle('is-stuck', y > 24);
+    if (dockOnScroll) showDock(y > window.innerHeight * 0.55);
     ticking = false;
   }
 

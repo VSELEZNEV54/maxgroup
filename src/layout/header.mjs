@@ -189,7 +189,7 @@ export function drawer(ctx, page) {
     </div>`;
 }
 
-export function dock(ctx) {
+export function dock(ctx, page = {}) {
   const { site } = ctx;
   const tg = telegram(site);
   const phone = site.contacts.phones[0];
@@ -198,8 +198,9 @@ export function dock(ctx) {
   // На компьютере это «остров»: расчет, WhatsApp, Telegram, MAX, чат с менеджером, телефон,
   // соцсети (список всплывает вверх) и меню. На телефоне в панели только «Рассчитать стоимость»: круг связи .chat-launch
   // (layout/modals.mjs) встает в ее правый край, и вместе они читаются одним блоком.
+  // На главной панель не закрывает кнопки первого экрана: js/main.js показывает ее после прокрутки.
   return html`
-    <div class="dock" data-dock inert>
+    <div class="dock" data-dock${page.type === 'home' ? ' data-dock-scroll' : ''} inert>
       <a class="dock__cta" href="${u('/kalkulyator/')}" data-modal="request" data-modal-subject="Расчет стоимости авто"><span>Рассчитать стоимость</span></a>
       <div class="dock__island u-hide-mobile">
         ${site.socials.whatsapp ? `<a class="dock__btn" href="${esc(site.socials.whatsapp.url)}" target="_blank" rel="noopener" aria-label="Написать в WhatsApp">${icon('whatsapp', 'social-icon--whatsapp')}</a>` : ''}
