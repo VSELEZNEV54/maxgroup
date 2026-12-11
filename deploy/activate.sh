@@ -49,7 +49,18 @@ start() {
 
 previous=$(readlink -f "$root/current" || true)
 compose "$release" config --quiet
-compose "$release" pull setup frontend nginx db broker cache
+# Образы из GHCR закреплены по digest и загружаются из реестра. Образы, собранные push_release.sh,
+# уже загружены на сервер через docker load и в реестре отсутствуют.
+pull=(db broker cache)
+for pair in setup:MAXGROUP_APP_IMAGE frontend:MAXGROUP_NEXT_IMAGE nginx:MAXGROUP_NGINX_IMAGE; do
+  image=$(sed -n "s/^${pair#*:}=//p" "$release/images.env")
+  if [[ $image == *@sha256:* ]]; then
+    pull+=("${pair%%:*}")
+  else
+    docker image inspect "$image" >/dev/null 2>&1 || { echo "На сервере нет образа $image" >&2; exit 1; }
+  fi
+done
+compose "$release" pull "${pull[@]}"
 compose "$release" run --rm --no-deps office-worker node server/check-crm.ts
 
 can_rollback=false

@@ -44,6 +44,11 @@ trap 'rm -f -- "$previous"' EXIT
 had_previous=false
 [[ -f $target ]] && cp -- "$target" "$previous" && had_previous=true
 sed "s/STAGE_HOST/$host/g" "$here/$template" > "$target"
+# Директива http2 on появилась в Nginx 1.25.1. Системный Nginx Ubuntu 24.04 (1.24) включает HTTP/2 в listen.
+version=$(nginx -v 2>&1 | sed -E 's|.*nginx/([0-9.]+).*|\1|')
+if [[ $(printf '%s\n' 1.25.1 "$version" | sort -V | head -1) != 1.25.1 ]]; then
+  sed -i -E '/^[[:space:]]*http2 on;[[:space:]]*$/d; s/listen 443 ssl;/listen 443 ssl http2;/' "$target"
+fi
 chmod 644 "$target"
 if ! nginx -t; then
   if $had_previous; then cp -- "$previous" "$target"; else rm -f -- "$target"; fi

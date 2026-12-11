@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Создаёт или обновляет /srv/maxgroup/.env рабочего сервера.
+"""Создаёт или обновляет .env рабочего сервера в каталоге выпусков (MAXGROUP_ROOT, по умолчанию /srv/maxgroup).
 
 Новый файл собирается из .env.example с независимыми случайными секретами и правами 0600.
 В существующем файле меняются только названные ключи, секреты и остальные строки сохраняются.
@@ -24,6 +24,18 @@ GENERATED = ("DJANGO_SECRET_KEY", "POSTGRES_PASSWORD", "LOCAL_ADMIN_PASSWORD")
 HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
+def release_root():
+    """Каталог выпусков: переменная MAXGROUP_ROOT или /etc/default/maxgroup, который пишет bootstrap.sh."""
+    root = os.environ.get("MAXGROUP_ROOT")
+    defaults = Path("/etc/default/maxgroup")
+    if not root and defaults.exists():
+        for line in defaults.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "MAXGROUP_ROOT":
+                root = value.strip().strip("'\"")
+    return Path(root or "/srv/maxgroup")
+
+
 def preset(args):
     if args.stage:
         if not HOST.fullmatch(args.stage) or args.stage in ("www.maxgroupvl.ru", "maxgroupvl.ru"):
@@ -42,7 +54,7 @@ def preset(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output", type=Path, default=Path("/srv/maxgroup/.env"))
+    parser.add_argument("--output", type=Path, default=release_root() / ".env")
     parser.add_argument("--template", type=Path, help="путь к .env.example, нужен при создании файла")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--stage", metavar="ДОМЕН", help="стенд: noindex, без CRM и IndexNow")

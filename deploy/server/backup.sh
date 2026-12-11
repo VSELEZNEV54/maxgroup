@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Ежедневная копия PostgreSQL рабочего сайта. bootstrap.sh ставит запуск в /etc/cron.d/maxgroup-backup.
-# Копии лежат в /srv/maxgroup/backups/daily-*.dump, хранятся BACKUP_KEEP_DAYS дней (по умолчанию 14).
+# Копии лежат в <MAXGROUP_ROOT>/backups/daily-*.dump, хранятся BACKUP_KEEP_DAYS дней (по умолчанию 14).
 # Копии перед выпусками делает activate.sh, этот скрипт их не трогает.
 set -Eeuo pipefail
 umask 077
-root=/srv/maxgroup
+[[ -n ${MAXGROUP_ROOT:-} || ! -r /etc/default/maxgroup ]] || . /etc/default/maxgroup
+root=${MAXGROUP_ROOT:-/srv/maxgroup}
 keep=${BACKUP_KEEP_DAYS:-14}
 [[ -L $root/current ]] || exit 0
 target="$root/backups/daily-$(date -u +%Y%m%dT%H%M%SZ).dump"
