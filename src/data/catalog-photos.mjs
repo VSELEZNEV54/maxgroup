@@ -1,6 +1,6 @@
 import { fileExists } from '../lib/core.mjs';
 
-// Обложка всегда принадлежит паре «рынок и марка» или адресу конкретной модели.
+// Модельный ряд марки зависит от рынка поставки.
 const lineups = {
   japan: {
     toyota: 'Toyota Corolla Touring, Prius, Yaris Cross и Alphard у Токийского залива',
@@ -57,6 +57,37 @@ const lineups = {
   },
 };
 
+// Для части подборок все три машины общей обложки входят и в подборку страны.
+const selectionLineups = {
+  hub: 'Kia K5, Geely Monjaro и Toyota Alphard во Владивостоке',
+  'do-160-ls': 'Toyota Corolla Touring, Suzuki Jimny и Honda Freed',
+  'prohodnye-avto': 'Honda Freed, Mitsubishi Outlander PHEV и Toyota Corolla Touring',
+  'prohodnye-avto-korea': 'Kia K5, Hyundai Palisade и Kia Carnival',
+  'prohodnye-avto-china': 'Toyota Camry, Chery Tiggo 8 Plus и Audi Q5L',
+  'do-1-5-mln': 'Honda Fit, Nissan Note и Daihatsu Tanto',
+  'do-2-mln': 'Toyota Aqua, Toyota Yaris Cross и Nissan Serena',
+  'do-3-mln': 'Kia Seltos, Mitsubishi Outlander PHEV и Changan CS75 Plus',
+  'do-3-mln-japan': 'Honda Vezel, Mitsubishi Outlander PHEV и Toyota Corolla Touring',
+  'do-3-mln-china': 'BYD Song Plus, Changan CS75 Plus и Haval H6',
+  krossovery: 'Toyota RAV4, Kia Sorento и Geely Monjaro у Золотого моста',
+  'krossovery-japan': 'Toyota RAV4, Mazda CX-5 и Subaru Forester',
+  'krossovery-korea': 'Kia Sportage, Genesis GV80 и Hyundai Tucson',
+  'krossovery-china': 'Changan UNI-K, Geely Monjaro и Li Auto L6',
+  miniveny: 'Honda Stepwgn, Toyota Alphard и Nissan Serena',
+  sedany: 'Hyundai Sonata, Genesis G80 и Kia K5',
+  'sedany-china': 'Audi A4L, Hongqi H5 и Toyota Camry',
+  gibridy: 'Nissan Note, Toyota Prius и Honda Vezel',
+  'gibridy-china': 'Li Auto L6, Voyah Free и Li Auto L7',
+  elektromobili: 'Nissan Leaf, Zeekr 001 и BYD Han',
+  'dizelnye-korea': 'Kia Carnival, Hyundai Palisade и Kia Sorento',
+  'polnyj-privod': 'Subaru Forester, Toyota Land Cruiser Prado и Suzuki Jimny',
+  'polnyj-privod-korea': 'BMW X5, Kia Mohave и Hyundai Palisade',
+  'polnyj-privod-china': 'Audi Q5L, Tank 300 и Tank 500',
+  'novye-avto': 'Kia Sorento, Hyundai Santa Fe и Genesis GV70',
+  'novye-avto-japan': 'Suzuki Jimny, Toyota Prius и Toyota Alphard',
+  'novye-avto-china': 'Hongqi H5, Zeekr 7X и Changan CS75 Plus',
+};
+
 function coverPair(prefix, title) {
   const wide = prefix + 'landscape.webp';
   const tall = prefix + 'portrait.webp';
@@ -72,4 +103,12 @@ export function brandPhoto(brand, country) {
 
 export function modelPhoto(modelUrl, title) {
   return coverPair('img/catalog-models' + modelUrl, title);
+}
+
+export function selectionPhoto(slug, country) {
+  const marketKey = `${slug}-${country}`;
+  const key = country && Object.hasOwn(selectionLineups, marketKey) ? marketKey : slug;
+  if (!Object.hasOwn(selectionLineups, key)) return null;
+  const cover = coverPair('img/catalog-selections/' + key + '/', selectionLineups[key]);
+  return cover && { ...cover, selection: true };
 }

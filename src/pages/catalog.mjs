@@ -6,7 +6,7 @@ import { icon, label, duo, btn, more, reveal, sectionHead, faqList, chips, caseC
 import { carsBlock, catalogLandingHead, catalogOrderHeadline, directoryFilters, popularModelCard, modelsPriceTable, yearsPriceTable, priceParts, countryCompare, brandTiles, fromPrice, fromShort } from '../components/catalog.mjs';
 import { miniCalcSection } from '../components/calc.mjs';
 import { R } from '../routes.mjs';
-import { brandPhoto, modelPhoto } from '../data/catalog-photos.mjs';
+import { brandPhoto, modelPhoto, selectionPhoto } from '../data/catalog-photos.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
@@ -657,7 +657,11 @@ function selectionsHub(ctx) {
     breadcrumbs: crumbsList,
     priority: 0.7,
     render: () => html`
-    ${catalogLandingHead({ crumbs: crumbsList, h1: duo('Подборки автомобилей', 'под задачу и бюджет'), lead: 'Выберите автомобили по бюджету, типу кузова или условиям растаможки.' })}
+    ${catalogLandingHead({
+      crumbs: crumbsList, cover: selectionPhoto('hub'),
+      h1: duo('Подборки автомобилей', 'под задачу и бюджет'),
+      lead: 'Выберите автомобили по бюджету, типу кузова или условиям растаможки.',
+    })}
     <section class="section section--sm section--flush-top catalog-listing">
       <div class="container">
         ${directoryFilters(ctx)}
@@ -701,7 +705,8 @@ function selectionPage(ctx, s) {
     jsonld: [itemListLd(ctx.site, s.h1, s.cars.slice(0, 24).map((x) => ({ url: x.url, name: x.titleYear }))), faqLd(faq)].filter(Boolean),
     render: () => html`
     ${catalogLandingHead({
-      crumbs: crumbsList, photo: s.cars.find((car) => car.photos.length)?.photos[0],
+      crumbs: crumbsList, cover: selectionPhoto(s.slug),
+      photo: s.cars.find((car) => car.photos.length)?.photos[0],
       h1: typo(s.h1),
       lead: s.catalogLead,
     })}
@@ -758,7 +763,8 @@ function slicePage(ctx, sl) {
     jsonld: [itemListLd(ctx.site, sl.h1, sl.cars.map((x) => ({ url: x.url, name: x.titleYear }))), faqLd(faq)].filter(Boolean),
     render: () => html`
     ${catalogLandingHead({
-      crumbs: crumbsList, country: cn, photo: sl.cars.find((car) => car.photos.length)?.photos[0],
+      crumbs: crumbsList, country: cn, cover: selectionPhoto(s.slug, cn.slug),
+      photo: sl.cars.find((car) => car.photos.length)?.photos[0],
       h1: typo(sl.h1),
       lead: s.catalogLead,
     })}
