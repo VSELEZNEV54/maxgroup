@@ -109,6 +109,5 @@ export function selectionPhoto(slug, country) {
   const marketKey = `${slug}-${country}`;
   const key = country && Object.hasOwn(selectionLineups, marketKey) ? marketKey : slug;
   if (!Object.hasOwn(selectionLineups, key)) return null;
-  const cover = coverPair('img/catalog-selections/' + key + '/', selectionLineups[key]);
-  return cover && { ...cover, selection: true };
+  return coverPair('img/catalog-selections/' + key + '/', selectionLineups[key]);
 }

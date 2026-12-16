@@ -13,8 +13,7 @@ export function catalogLandingHead({ crumbs, h1, lead, photo, cover, video, coun
   const title = requestTitle || (country ? `Подберём авто ${country.from}` : 'Подберём авто под ваш бюджет');
   const subject = ['Подбор автомобиля', ...crumbs.slice(1).map((crumb) => crumb.name)].join(' · ');
   return pageHead({
-    cls: cx('catalog-landing', country && !photo && !cover && 'catalog-landing--country',
-      cover?.selection && 'catalog-landing--selection'),
+    cls: cx('catalog-landing', country && !photo && !cover && 'catalog-landing--country'),
     lightSide: true, crumbs, h1, lead,
     photo: cover?.wide || photo || country?.landingVideo?.poster || 'img/misc/quiz-port-lineup.webp',
     photoAlt: cover?.title, mobilePhoto: cover?.tall,
