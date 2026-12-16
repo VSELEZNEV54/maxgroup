@@ -100,7 +100,8 @@ class CarLot(models.Model):
         if self.editor_price is not None:
             return []
         quote = self.calculated_quote
-        return quote["lines"] if quote else self.rule_breakdown or self.attributes.get("priceBreakdown", [])
+        lines = quote["lines"] if quote else self.rule_breakdown or self.attributes.get("priceBreakdown", [])
+        return merge_service_fee(lines) if isinstance(lines, list) else lines
 
     @property
     def price_text(self):
@@ -115,6 +116,25 @@ class CarLot(models.Model):
     @staticmethod
     def photo_url(path):
         return path if path.startswith("https://") else "/" + path.lstrip("/")
+
+
+def merge_service_fee(lines):
+    """Услуги компании показываем в строке оформления: отдельной статьей «комиссия» на сайте не выводим."""
+    fee = next((line for line in lines if isinstance(line, dict) and line.get("key") == "service_fee"), None)
+    if fee is None:
+        return lines
+    rest = [line for line in lines if line is not fee]
+    for i, line in enumerate(rest):
+        if isinstance(line, dict) and line.get("key") == "russia_processing":
+            amount = None if line.get("rub") is None or fee.get("rub") is None else line["rub"] + fee["rub"]
+            name = str(line.get("name") or "Оформление во Владивостоке")
+            if "услуг" not in name.lower():
+                name = name.replace("Оформление", "Оформление и услуги", 1).replace("Расходы в России", "Расходы и услуги в России", 1)
+            rest[i] = {**line, "name": name, "rub": amount}
+            if fee.get("note"):
+                rest[i]["note"] = "Сумма предварительная, точную назовет менеджер"
+            return rest
+    return [{**line, "name": "Услуги во Владивостоке", "note": ""} if line is fee else line for line in lines]
 
 
 class ImportRun(models.Model):

@@ -91,7 +91,7 @@ export function modals(ctx, page) {
         <span class="label" data-modal-label>Заявка</span>
         <h2 class="modal__title u-mt-4" id="modal-request-title" data-modal-title>Рассчитаем стоимость под ключ</h2>
         <p class="modal__text" data-modal-text>${typo('Оставьте контакты, и менеджер уточнит пожелания, подберет варианты на аукционах и площадках и пришлет расчет до Владивостока и вашего города.')}</p>
-        ${leadForm({ subject: 'Заявка с сайта', fields: ['name', 'phone', 'car'], cta: 'Получить расчет' })}
+        ${leadForm({ subject: 'Заявка с сайта', fields: ['name', 'phone', 'car'], cta: 'Получить расчет', hidden: { city: '' } })}
       </div>
     </dialog>
 

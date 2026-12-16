@@ -1118,10 +1118,13 @@ a.calc-chip:hover {
   list-style: none;
 }
 
+/* строка «что — сколько»: название слева, сумма или условие справа, как в прайсе */
 .calc-out__list li {
   display: grid;
-  gap: 6px;
-  padding: 16px 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 14px 0;
   border-top: 1px solid var(--line-2);
 }
 
@@ -1136,8 +1139,10 @@ a.calc-chip:hover {
 }
 
 .calc-out__list span {
+  max-width: 30ch;
   font-size: 0.9375rem;
-  line-height: 1.5;
+  line-height: 1.4;
+  text-align: right;
   color: var(--text-2);
 }
 
@@ -1491,6 +1496,15 @@ a.calc-chip:hover {
 
   .calc-rule {
     min-height: 0;
+  }
+
+  .calc-out__list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calc-out__list span {
+    max-width: none;
+    text-align: left;
   }
 
   .calc-switch {

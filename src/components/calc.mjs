@@ -4,7 +4,7 @@
 //
 // Страница, на которой стоит fullCalc() или miniCalc(), обязана подключить скрипты: scripts: ['calc-core', 'calc'].
 import { html, esc, u, typo, cx, attrs } from '../lib/core.mjs';
-import { icon, img, label, duo, btn, reveal, note } from './ui.mjs';
+import { icon, img, label, duo, btn, reveal, note, noteMore } from './ui.mjs';
 import { R } from '../routes.mjs';
 import { selectControl } from './select.mjs';
 import '../js/calc-core.js';
@@ -287,8 +287,10 @@ export function fullCalc(ctx, { state, tips = {}, links = {}, budgets = [], subj
                 ${label('Что изменило бы сумму')}
                 <ul data-calc-out="insights">${view.insights(r, links)}</ul>
               </div>
-              ${note(
-                `<b>Расчет предварительный.</b> Пошлина, сборы, акциз, НДС и утилизационный сбор посчитаны по ставкам, действующим на ${esc(fmt.dateRu(Date.parse(rules.date)))}, и курсам ЦБ на эту дату. Расходы за рубежом, оформление, комиссия и доставка указаны ориентировочно, это не оферта. Точную сумму под конкретный автомобиль менеджер считает до покупки; порядок оплаты и сроки фиксируются в договоре.`
+              ${noteMore(
+                '<b>Расчет предварительный.</b> Точную сумму менеджер назовет до покупки.',
+                `Пошлина, сборы, акциз, НДС и утилизационный сбор посчитаны по ставкам, действующим на ${esc(fmt.dateRu(Date.parse(rules.date)))}, и курсам ЦБ на эту дату. Расходы за рубежом, оформление, услуги и доставка указаны ориентировочно, это не оферта. Порядок оплаты и сроки фиксируются в договоре.`,
+                { summary: 'Что может измениться' }
               )}
             </div>
           </div>
@@ -353,7 +355,7 @@ export function miniCalc(ctx, { country, title, lead, tag = 'h2', rules: withRul
               <a class="btn btn--light btn--block" href="${calcHref(params)}" data-calc-more>Подробный расчет</a>
               ${btn('Точный расчет от менеджера', R.contacts, { variant: 'ghost', block: true, modal: 'request', subject: 'Точный расчет (мини-калькулятор)', attrs: { 'data-modal-title': 'Пришлем точный расчет', 'data-modal-label': 'Расчет' } })}
             </div>
-            <p class="mcalc__disc">Расчет предварительный: расходы, комиссия и логистика указаны ориентировочно. Точную сумму под конкретный автомобиль считает менеджер.</p>
+            <p class="mcalc__disc">Расчет предварительный: расходы, услуги и логистика указаны ориентировочно. Точную сумму под конкретный автомобиль считает менеджер.</p>
           </div>
           ${withRules ? calcRulesScript(ctx) : ''}
         </div>`;

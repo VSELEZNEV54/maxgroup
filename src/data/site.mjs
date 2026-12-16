@@ -62,6 +62,9 @@ export const site = {
   socials: {
     whatsapp: { name: 'WhatsApp', url: co.links.whatsapp },
     telegram: { name: 'Telegram-канал', url: co.links.telegramChannel, handle: '@maxgroup_auto' },
+    // переписка в Telegram с отделом продаж по номеру телефона (тот же номер, что у WhatsApp);
+    // QR-код, кнопки «Telegram» и блок «Заявка принята» ведут сюда, канал остается в подвале и меню
+    telegramManager: { name: 'Написать в Telegram', url: co.links.telegramManager || `https://t.me/${salesPhone.tel}` },
     max: co.links.max ? { name: 'MAX', url: co.links.max } : null,
     instagram: { name: 'Instagram', url: co.links.instagram, handle: '@max.group.auto' },
     youtube: { name: 'YouTube', url: co.links.youtube, handle: '@MaxGroupAuto' },

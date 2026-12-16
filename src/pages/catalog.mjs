@@ -705,7 +705,7 @@ function selectionPage(ctx, s) {
       h1: typo(s.h1),
       lead: s.catalogLead,
     })}
-    ${carsBlock(ctx, s.cars, { heading: 'Автомобили в подборке', subject: `Подбор: ${s.name}` })}
+    ${carsBlock(ctx, s.budget ? s.cars.filter((x) => !x.priceIsPartial) : s.cars, { heading: 'Автомобили в подборке', subject: `Подбор: ${s.name}`, pending: s.budget ? s.cars.filter((x) => x.priceIsPartial) : [] })}
     ${c.blocks?.length
       ? html`
     <section class="section section--white">
@@ -762,7 +762,7 @@ function slicePage(ctx, sl) {
       h1: typo(sl.h1),
       lead: s.catalogLead,
     })}
-    ${carsBlock(ctx, sl.cars, { country: cn.slug, heading: 'Автомобили в подборке', subject: `Подбор: ${sl.h1}` })}
+    ${carsBlock(ctx, s.budget ? sl.cars.filter((x) => !x.priceIsPartial) : sl.cars, { country: cn.slug, heading: 'Автомобили в подборке', subject: `Подбор: ${sl.h1}`, pending: s.budget ? sl.cars.filter((x) => x.priceIsPartial) : [] })}
     ${blocks.length
       ? html`
     <section class="section section--white">

@@ -42,6 +42,12 @@ const FIELD = {
         <span class="field__label">Город доставки</span>
         <input class="field__control" type="text" name="city" id="${id}-city" autocomplete="address-level2" placeholder="Город" value="${esc(o.city || '')}">
       </label>`,
+  // номер заказа для вопроса о статусе: уходит в заявку отдельным полем
+  order: (id) => html`
+      <label class="field">
+        <span class="field__label">Номер договора или VIN, если есть</span>
+        <input class="field__control" type="text" name="order" id="${id}-order" maxlength="80" placeholder="Например, 2026-0145">
+      </label>`,
   comment: (id) => html`
       <label class="field">
         <span class="field__label">Комментарий</span>
@@ -57,13 +63,14 @@ const FIELD = {
  * @param {string} [o.cta] — текст кнопки
  * @param {string} [o.btn] — модификатор кнопки (btn--primary | btn--light | btn--dark)
  * @param {boolean} [o.messengers] — false убирает кнопки мессенджеров под формой (в чате они уже есть)
+ * @param {string} [o.tag] — data-lead-tag (намерение из frontend/lib/lead-tags.ts), [o.formId] — стабильный data-lead-form-id
  */
 export function leadForm(o = {}) {
   const id = nextId('f');
   const fields = o.fields || ['name', 'phone'];
   const cta = o.cta || 'Отправить заявку';
   return html`
-    <form class="form" id="${id}" method="post" data-lead-form${o.fromChat ? ' data-chat-lead' : ''} novalidate>
+    <form class="form" id="${id}" method="post" data-lead-form${o.fromChat ? ' data-chat-lead' : ''}${o.tag ? ` data-lead-tag="${esc(o.tag)}"` : ''}${o.formId ? ` data-lead-form-id="${esc(o.formId)}"` : ''} novalidate>
       <input type="hidden" name="subject" value="${esc(o.subject || 'Заявка с сайта')}">
       <input type="hidden" name="calc" value="">
       ${o.hidden ? Object.entries(o.hidden).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`) : ''}

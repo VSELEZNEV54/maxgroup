@@ -25,6 +25,26 @@ const COUNTRY_ALIASES = { japan: 'japan', korea: 'korea', china: 'china', Япо
  * известен только год — датой выпуска считается 1 июля, год и месяц — 15-е число (Решение Совета ЕЭК № 107).
  */
 const CALC_DATE = Date.UTC(2026, 9, 13);
+/**
+ * Состав цены для посетителя: услуги компании входят в строку оформления, отдельной статьей «комиссия» не выводим.
+ * В данных (priceBreakdown → attributes лота) строка service_fee остается: по ней сервер пересчитывает цену
+ * при смене тарифа в админке (frontend/server/pricing.ts). То же объединение для лотов из базы: backend/catalog/models.py.
+ */
+export function displayBreakdown(breakdown) {
+  const rows = breakdown.map((r) => ({ ...r }));
+  const i = rows.findIndex((r) => r.key === 'service_fee');
+  if (i < 0) return rows;
+  const [fee] = rows.splice(i, 1);
+  const processing = rows.find((r) => r.key === 'russia_processing');
+  if (!processing) {
+    rows.splice(i, 0, { ...fee, name: 'Услуги во Владивостоке', note: null, bullets: [] });
+    return rows;
+  }
+  processing.rub += fee.rub;
+  if (!/услуг/i.test(processing.name)) processing.name = processing.name.replace(/^Оформление/, 'Оформление и услуги').replace(/^Расходы в России/, 'Расходы и услуги в России');
+  return rows;
+}
+
 function ageCategory(raw, breakdown) {
   const note = breakdown.find((r) => r.key === 'customs_payments')?.note || '';
   if (/до 3 лет/i.test(note)) return 'le3';
@@ -118,6 +138,11 @@ function normalizeCar(raw, tariffs) {
   // и автомобиль не помечен в data/car-flags.json
   const hp = eng.powerHp || null;
   car.isLowPower = Boolean(hp) && hp <= 160 && !car.isElectric && (!car.isHybrid || hp <= 110) && (!feeRow || feeRow.rub <= 5200) && !car.powerDoubt;
+  // последовательный гибрид таможня считает как электромобиль: поясняем, почему у гибрида такой тариф
+  const customsRow = breakdown.find((r) => r.key === 'customs_payments');
+  if (customsRow && car.isHybrid && car.isEvTariff && /электромобил/i.test(customsRow.note || '')) {
+    customsRow.note = 'Тариф электромобиля: колеса крутит электромотор, бензиновый двигатель только заряжает батарею';
+  }
   car.url = R.car(car);
   car.brandUrl = R.brand(country, brandSlug);
   car.modelUrl = R.model(country, brandSlug, modelSlug);
@@ -128,6 +153,7 @@ function normalizeCar(raw, tariffs) {
 
 const CASE_STATUS = {
   delivered: { label: 'Доставлен', cls: 'status--ok' },
+  arrived: { label: 'Прибыл во Владивосток', cls: 'status--ok' },
   in_transit: { label: 'В пути', cls: 'status--transit' },
   'in-transit': { label: 'В пути', cls: 'status--transit' },
   'on-auction': { label: 'На торгах', cls: 'status--auction' },
@@ -390,10 +416,21 @@ export function loadContext(build) {
 
   const cases = (source.cases || []).map(normalizeCase);
   const reviews = (source.reviews || []).map((r, i) => ({ ...r, text: r.excerpt || r.text, id: i + 1, photos: (r.photos || []).filter((p) => fileExists(p)) }));
-  const cities = optionalJson('data/cities.json', []).map((c) => ({ ...c, url: R.city(c.slug) }));
+  // «от» на сайте — тариф, который подставляет калькулятор (самый дешевый кузов); нижняя граница рынка остается справкой
+  const cities = optionalJson('data/cities.json', []).map((c) => ({
+    ...c,
+    marketFrom: c.priceFrom,
+    priceFrom: c.truck ? Math.min(c.truck.sedan, c.truck.crossover, c.truck.suv) : c.priceFrom,
+    url: R.city(c.slug),
+  }));
   const posts = loadPosts();
   const faq = optionalJson('data/faq.json', []);
   const content = loadContent();
+  // фактическая стадия кейса из редакционного текста (data/content/cases/*.json → statusCode), если она уточнена
+  for (const c of cases) {
+    const st = CASE_STATUS[content.cases?.[c.slug]?.statusCode];
+    if (st) Object.assign(c, { statusLabel: st.label, statusCls: st.cls });
+  }
 
   const carWord = (n) => `${n} ${plural(n, ['авто', 'авто', 'авто'])}`;
 

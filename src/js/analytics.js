@@ -27,7 +27,13 @@
   } catch {}
 
   document.addEventListener('click', event => {
-    if (event.target.closest('[data-cookie-choice="all"]')) enable();
+    const choice = event.target.closest('[data-cookie-choice]')?.dataset.cookieChoice;
+    if (choice === 'all') enable();
+    // посетитель передумал в «Настройках cookie»: Метрика выключается сразу
+    else if (choice && enabled) {
+      enabled = false;
+      window.ym(id, 'destruct');
+    }
   });
   window.addEventListener('storage', event => {
     if (event.key !== consentKey) return;

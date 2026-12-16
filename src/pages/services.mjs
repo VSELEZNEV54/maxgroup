@@ -937,7 +937,8 @@ function banksSection(ctx, c) {
     variant: 'dark',
     modal: 'request',
     subject: bank ? `Автокредит: ${bank}` : 'Автокредит',
-    attrs: { 'data-modal-title': credit.modal.title, 'data-modal-text': credit.modal.text.replace('{банк}', bank || credit.modal.defaultBank), 'data-modal-label': 'Автокредит' },
+    // заявку получает менеджер Макс Групп, а не банк: так и пишем в окне и на кнопках
+    attrs: { 'data-modal-title': credit.modal.title, 'data-modal-text': `Заявку получит менеджер Макс Групп. Он уточнит условия в ${bank || 'банках-партнерах'} и скажет, какие документы понадобятся.`, 'data-modal-label': 'Автокредит', 'data-modal-cta': 'Узнать условия' },
   });
   return html`
     <section class="section section--white" id="banki">
@@ -958,7 +959,7 @@ function banksSection(ctx, c) {
             <div class="bank__body">
               <span class="bank__logo">${img({ src: x.logo, alt: '', sizes: '120px' })}</span>
               <h3 class="bank__name">${esc(name)}</h3>
-              <a class="bank__link" href="${u(R.contacts)}" data-modal="request" data-modal-subject="${esc(m.subject)}" data-modal-title="${esc(m.attrs['data-modal-title'])}" data-modal-text="${esc(m.attrs['data-modal-text'])}" data-modal-label="Автокредит">Заявка в банк</a>
+              <a class="bank__link" href="${u(R.contacts)}" data-modal="request" data-modal-subject="${esc(m.subject)}" data-modal-title="${esc(m.attrs['data-modal-title'])}" data-modal-text="${esc(m.attrs['data-modal-text'])}" data-modal-label="Автокредит" data-modal-cta="Узнать условия">Узнать условия</a>
             </div>
           </article>`;
           })}

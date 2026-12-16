@@ -834,6 +834,13 @@
   font-size: 0.9375rem;
 }
 
+/* статус примера и дата курса, по которому посчитана цена */
+.buybox__price-date {
+  margin-top: 4px;
+  color: var(--text-3, var(--text-2));
+  font-size: 0.8125rem;
+}
+
 .buybox__estimate {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1200,4 +1207,20 @@
 .sheet__cap svg {
   width: 14px;
   height: 14px;
+}
+
+/* бюджетная подборка: машины с ценой без утильсбора — отдельным списком под основным */
+.cars-pending {
+  margin-top: clamp(40px, 5vw, 64px);
+  padding-top: clamp(24px, 3vw, 40px);
+  border-top: 1px solid var(--line);
+}
+
+.cars-pending > p {
+  margin-top: 8px;
+  max-width: 64ch;
+}
+
+.cars-pending > .cars-grid {
+  margin-top: var(--sp-5, 24px);
 }

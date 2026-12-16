@@ -107,7 +107,8 @@ function priceTable(head, rows, numCols = []) {
  * Сетка автомобилей с фильтрами. Все карточки — в HTML; js/catalog.js только скрывает и сортирует.
  * priority: false — листинг начинается ниже первого экрана, приоритетную загрузку первому фото не ставим.
  */
-export function carsBlock(ctx, cars, { scope, heading = 'Все автомобили', quizFilters = false, pageSize = 24, country, subject = 'Подбор автомобиля (каталог)', tag = 'h3', priority = true } = {}) {
+/** pending — машины с ценой без утильсбора в бюджетной подборке: идут отдельным списком под основным */
+export function carsBlock(ctx, cars, { scope, heading = 'Все автомобили', quizFilters = false, pageSize = 24, country, subject = 'Подбор автомобиля (каталог)', tag = 'h3', priority = true, pending = [] } = {}) {
   return html`
     <section class="section section--sm section--flush-top catalog-listing" data-catalog-list data-catalog-quiz="podbor">
         <div class="container">
@@ -120,6 +121,12 @@ export function carsBlock(ctx, cars, { scope, heading = 'Все автомоби
               .map((c, i) => carCard(c, { i: i % 4, tag, priority: priority && i === 0 }))}
           </div>
           <div class="cars-more" hidden><button class="btn btn--ghost" type="button" data-cars-more><span>Показать еще</span></button></div>
+          ${pending.length ? html`
+          <div class="cars-pending">
+            <h2 class="h3">Варианты с ценой на уточнении</h2>
+            <p class="muted">${typo('Утильсбор у этих машин зависит от мощности по документам. С ним итог может выйти за бюджет.')}</p>
+            <div class="grid grid--4 cars-grid">${pending.map((c, i) => carCard(c, { i: i % 4, tag }))}</div>
+          </div>` : ''}
         </div>
     </section>
     ${quizSection(ctx, { cars, country, brand: scope?.brand, model: scope?.model, subject })}`;

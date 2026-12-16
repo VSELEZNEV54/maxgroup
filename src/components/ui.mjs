@@ -124,10 +124,10 @@ export function fact({ value, unit, name, text, link, variant, i = 0 }) {
           <article class="${cx('fact', variant && `fact--${variant}`)}"${reveal(i)}>
             <div class="fact__value">${value}${unit ? `<small>${esc(unit)}</small>` : ''}</div>
             <div class="fact__name">${typo(name)}</div>
-            <div class="fact__text">
-              <p>${typo(text)}</p>
+            ${text || link ? html`<div class="fact__text">
+              ${text ? `<p>${typo(text)}</p>` : ''}
               ${link ? `<a class="link" href="${u(link.url)}"${link.external ? ' target="_blank" rel="noopener"' : ''}>${esc(link.text)}</a>` : ''}
-            </div>
+            </div>` : ''}
           </article>`;
 }
 
@@ -232,7 +232,7 @@ export function caseCard(c, { i = 0, stack = false, tag = 'h3', sizes, estimate 
   return html`
           <article class="${cx('case', stack && 'case--stack')}"${reveal(Math.min(i, 5))}>
             <div class="case__media">
-              ${img({ src: c.image, alt: `${c.name}, ${c.statusLabel.toLowerCase()}, Макс Групп`, sizes: sizes || '(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 25vw', attrs: c.imageFocus ? { style: `object-position:${c.imageFocus}` } : {} })}
+              ${img({ src: c.image, alt: `${c.name}, ${c.statusLabel[0].toLowerCase() + c.statusLabel.slice(1)}, Макс Групп`, sizes: sizes || '(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 25vw', attrs: c.imageFocus ? { style: `object-position:${c.imageFocus}` } : {} })}
               <span class="status ${c.statusCls}">${esc(c.statusLabel)}</span>
             </div>
             <div class="case__body">
@@ -339,6 +339,13 @@ export const ticks = (items) => `<ul class="ticks">${items.map((t) => `<li>${ico
 
 /** Врезка-примечание */
 export const note = (text, { warn = false } = {}) => `<div class="${cx('note', warn && 'note--warn')}">${icon(warn ? 'alert' : 'info')}<div>${text}</div></div>`;
+
+/**
+ * Сноска в одну строку: главное на виду, условия раскрываются по нажатию на подпись с шевроном.
+ * Подробный текст остается в HTML и индексируется. line и more — готовый HTML.
+ */
+export const noteMore = (line, more, { summary = 'Подробнее', warn = false } = {}) =>
+  note(`<p>${line}</p><details class="note__more"><summary>${esc(summary)}${icon('chevron', 'note__chevron')}</summary><p>${more}</p></details>`, { warn });
 
 /**
  * SEO-текст со сворачиванием: текст остается в DOM и индексируется.

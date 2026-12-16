@@ -52,13 +52,13 @@ related: [kak-kupit-avto-na-aukcione-yaponii, pravyj-rul-v-rossii, yaponiya-kore
 
 | Оценка | Автомобиль | Пробег | Кузов и салон | Цена в каталоге |
 |---|---|---|---|---|
-| 5 | Suzuki Jimny XC 4WD, 2024 | 29 000 км | A и B | 1 734 265 ₽ |
-| 5 | Toyota Yaris Cross Z, 2021 | 21 000 км | не указаны | 1 619 910 ₽ |
-| 4.5 | Honda Freed Crosstar, 2022 | 47 000 км | B и B | 1 523 509 ₽ |
-| 4.5 | Subaru Forester Sports 4WD, 2021 | 66 000 км | B и B | 3 382 320 ₽ |
-| 4 | Honda Fit 13G F, 2019 | 34 000 км | не указаны | 1 041 162 ₽ |
-| 4 | Daihatsu Tanto Custom RS, 2020 | 37 000 км | C и B | 878 095 ₽ |
-| 4 | Nissan Serena e-Power, 2021 | 86 000 км | C и C | 1 813 230 ₽ |
+| 5 | Suzuki Jimny XC 4WD, 2024 | 29 000 км | A и B | 1 759 265 ₽ |
+| 5 | Toyota Yaris Cross Z, 2021 | 21 000 км | не указаны | 1 644 910 ₽ |
+| 4.5 | Honda Freed Crosstar, 2022 | 47 000 км | B и B | 1 548 509 ₽ |
+| 4.5 | Subaru Forester Sports 4WD, 2021 | 66 000 км | B и B | 3 407 320 ₽ |
+| 4 | Honda Fit 13G F, 2019 | 34 000 км | не указаны | 1 066 162 ₽ |
+| 4 | Daihatsu Tanto Custom RS, 2020 | 37 000 км | C и B | 903 095 ₽ |
+| 4 | Nissan Serena e-Power, 2021 | 86 000 км | C и C | 1 838 230 ₽ |
 
 Из таблицы следуют два вывода. Первый: оценку 4 получили и [Honda Fit](/avto-iz-yaponii/honda/fit/honda-fit-2019-1/) с пробегом 34 000 км, и Nissan Serena с пробегом 86 000 км и салоном C. Цифра одна, автомобили разные. Второй: буквы рядом с общей оценкой сужают разброс. Часть аукционов отдельно оценивает кузов и салон, и по этим буквам понятно, что именно снизило общий балл.
 

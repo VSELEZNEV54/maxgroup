@@ -296,6 +296,11 @@ small,
   text-decoration-color: currentColor;
 }
 
+button.link {
+  font: inherit;
+  text-align: inherit;
+}
+
 .on-dark .link:hover,
 .section--dark .link:hover {
   color: #fff;

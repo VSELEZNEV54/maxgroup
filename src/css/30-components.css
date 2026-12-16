@@ -2588,6 +2588,48 @@ body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
   max-width: 100ch;
 }
 
+/* короткая сноска: условия раскрываются по нажатию на подпись с шевроном (noteMore) */
+.note__more {
+  margin-top: 4px;
+}
+
+.note__more summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 4px;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+  list-style: none;
+  border-bottom: 1px solid currentColor;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.note__more summary::-webkit-details-marker {
+  display: none;
+}
+
+.note__more summary:hover {
+  color: var(--accent);
+}
+
+.note .note__chevron {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  color: currentColor;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.note__more[open] .note__chevron {
+  transform: rotate(180deg);
+}
+
+.note__more > p {
+  margin-top: 8px;
+  color: var(--text-2);
+}
+
 .note--warn {
   background: var(--warn-soft);
 }
@@ -2678,7 +2720,6 @@ body:has(dialog[open], .drawer.is-open) .cookie { visibility: hidden; }
 
 /* Без JavaScript: элементы, которые без скрипта не работают, не показываем; свернутое — раскрыто */
 .no-js .burger,
-.no-js .dock__btn--menu,
 .no-js .rail__nav,
 .no-js .hero__toggle,
 .no-js .tabs,

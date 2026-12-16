@@ -93,6 +93,7 @@ export function footer(ctx, page) {
           <div class="footer__legal-links">
             <a href="${u('/kontakty/#rekvizity')}">Реквизиты компании</a>
             <a href="${u('/politika-konfidencialnosti/')}">Политика конфиденциальности</a>
+            <a href="${u('/politika-konfidencialnosti/')}" data-cookie-settings>Настройки cookie</a>
             <a href="${u('/karta-sajta/')}">Карта сайта</a>
           </div>
           <div class="footer__bottom">

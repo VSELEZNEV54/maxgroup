@@ -50,9 +50,9 @@ function PriceEstimate({ car }: { car: Vehicle }) {
     {car.priceLabel && <p className="buybox__price-note">{car.priceLabel}</p>}
     {!car.archived && <div className="buybox__estimate" data-active-price-offer="">
       <Icon name="document" />
-      <div><p><strong>Цена без скрытых платежей</strong></p><p>{car.partial || !car.breakdown.length
-        ? 'Уточним недостающие данные и согласуем полную смету до покупки.'
-        : 'До покупки согласуем смету. Доставку из Владивостока в ваш город считаем отдельно.'}</p></div>
+      <div><p><strong>{car.partial ? 'Часть статей уточняется' : 'Цена без скрытых платежей'}</strong></p><p>{car.partial || !car.breakdown.length
+        ? 'Уточним недостающие данные и пришлем полную смету до покупки.'
+        : 'Смету согласуем до покупки. Доставку в ваш город считаем отдельно.'}</p></div>
     </div>}
     {!!car.breakdown.length && <details className="breakdown-box" open>
       <summary>Из чего складывается цена <Icon name="chevron" /></summary>

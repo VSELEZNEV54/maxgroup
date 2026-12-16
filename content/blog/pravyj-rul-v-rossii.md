@@ -75,10 +75,10 @@ related: [yaponiya-koreya-ili-kitaj, kak-kupit-avto-na-aukcione-yaponii, sbkts-i
 
 | Класс | Правый руль, Япония | Левый руль, Корея и Китай |
 |---|---|---|
-| Городской автомобиль | Daihatsu Tanto 2020 за 878 095 ₽, Honda Fit 2019 за 1 041 162 ₽ | В каталоге нет вариантов дешевле 1 377 511 ₽ |
-| Компактный кроссовер | Toyota Yaris Cross Z 2021 за 1 619 910 ₽ | Geely Binyue 2021 за 1 377 511 ₽, Kia Seltos 2021 за 2 068 271 ₽ |
-| Минивэн | Honda Freed Crosstar 2022 за 1 523 509 ₽ | Kia Carnival 2024 за 5 624 429 ₽ |
-| Внедорожник | Suzuki Jimny XC 4WD 2024 за 1 734 265 ₽ | Tank 300 2024 за 4 115 008 ₽ |
+| Городской автомобиль | Daihatsu Tanto 2020 за 903 095 ₽, Honda Fit 2019 за 1 066 162 ₽ | В каталоге нет вариантов дешевле 1 402 511 ₽ |
+| Компактный кроссовер | Toyota Yaris Cross Z 2021 за 1 644 910 ₽ | Geely Binyue 2021 за 1 402 511 ₽, Kia Seltos 2021 за 2 093 271 ₽ |
+| Минивэн | Honda Freed Crosstar 2022 за 1 548 509 ₽ | Kia Carnival 2024 за 5 649 429 ₽ |
+| Внедорожник | Suzuki Jimny XC 4WD 2024 за 1 759 265 ₽ | Tank 300 2024 за 4 140 008 ₽ |
 
 Это не прямые аналоги, а ближайшие по назначению автомобили. И левый руль не всегда дороже: китайский Geely Binyue стоит меньше, чем Toyota Yaris Cross того же года.
 

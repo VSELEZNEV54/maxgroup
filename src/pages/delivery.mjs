@@ -5,7 +5,7 @@
 // Город может заменить любой текст общего шаблона (delivery.city) полем "tpl" в своем файле — см. mergeTpl().
 import { html, esc, u, typo, price, num, plural, count } from '../lib/core.mjs';
 import { faqLd, serviceLd, itemListLd } from '../lib/seo.mjs';
-import { icon, label, duo, btn, more, reveal, sectionHead, pageHead, fact, carFacts, caseCard, faqList, step, rail, railNav, ctaBand, seoText, note, img } from '../components/ui.mjs';
+import { icon, label, duo, btn, more, reveal, sectionHead, pageHead, fact, carFacts, caseCard, faqList, step, rail, railNav, ctaBand, seoText, note, noteMore, img } from '../components/ui.mjs';
 import { R } from '../routes.mjs';
 
 const HOME = { name: 'Главная', url: R.home };
@@ -82,6 +82,7 @@ function cityVars(c) {
     km: `${num(c.distanceKm)}${NB}км`,
     days: daysText(c.days),
     from: price(c.priceFrom),
+    market: price(c.marketFrom ?? c.priceFrom),
     sedan: price(c.truck.sedan),
     crossover: price(c.truck.crossover),
     suv: price(c.truck.suv),
@@ -470,7 +471,7 @@ function examplesSection(ctx, city, picks, fill, tpl) {
               <p class="dpromo__title">${show(fill(tpl.promoTitle))}</p>
               <p class="dpromo__text">${show(fill(tpl.promoText))}</p>
             </div>
-            ${requestBtn('Получить расчет', { variant: 'light', subject, attrs: { 'data-modal-title': `Посчитаем авто с доставкой в ${city.nameAcc}`, 'data-modal-text': 'Напишите марку, модель и бюджет, и мы пришлем варианты и цену под ключ с доставкой.', 'data-modal-label': `Доставка в ${city.nameAcc}` } })}
+            ${requestBtn('Получить расчет', { variant: 'light', subject, attrs: { 'data-modal-city': city.name, 'data-modal-title': `Посчитаем авто с доставкой в ${city.nameAcc}`, 'data-modal-text': 'Напишите марку, модель и бюджет, и мы пришлем варианты и цену под ключ с доставкой.', 'data-modal-label': `Доставка в ${city.nameAcc}` } })}
           </div>
         </div>
         <p class="dcars__note muted small">${show(fill(tpl.examplesNote))}</p>
@@ -581,7 +582,7 @@ function faqSection(city, faq, fill, tpl) {
             ${label('Вопросы и ответы')}
             <h2>${duo('Доставка', `в ${city.nameAcc}: частые вопросы`)}</h2>
             <p class="lead">${show(fill(tpl.faqLead))}</p>
-            ${requestBtn('Задать вопрос', { variant: 'dark', subject: `Вопрос о доставке в ${city.nameAcc}`, attrs: { 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
+            ${requestBtn('Задать вопрос', { variant: 'dark', subject: `Вопрос о доставке в ${city.nameAcc}`, attrs: { 'data-modal-city': city.name, 'data-modal-title': 'Задайте вопрос менеджеру', 'data-modal-text': 'Оставьте контакты, и мы перезвоним или напишем в мессенджер.' } })}
           </div>
           <div class="split__body">${faqList(faq.map((x) => ({ q: wj(x.q), a: wj(x.a) })))}</div>
         </div>
@@ -677,7 +678,7 @@ function cityPage(ctx, city, idx, baseTpl, g, picks) {
       photoAlt: frame.alt,
       single: true,
       actions:
-        requestBtn('Рассчитать с доставкой', { variant: 'light', subject, attrs: { 'data-modal-title': `Авто с доставкой в ${city.nameAcc}`, 'data-modal-text': 'Расскажите, какой автомобиль ищете, и мы пришлем варианты и цену под ключ с доставкой.', 'data-modal-label': subject } }) +
+        requestBtn('Рассчитать с доставкой', { variant: 'light', subject, attrs: { 'data-modal-city': city.name, 'data-modal-title': `Авто с доставкой в ${city.nameAcc}`, 'data-modal-text': 'Расскажите, какой автомобиль ищете, и мы пришлем варианты и цену под ключ с доставкой.', 'data-modal-label': subject } }) +
         btn('Тарифы автовоза', '#tarify', { variant: 'ghost' }),
     })}
     ${introSection(ctx, city, t, fill, tpl)}
@@ -764,7 +765,7 @@ function hubTableSection(ctx, h, fill, g, groups) {
         ${head({ label: `Автовоз · ${g.asOf}`, title: duo('Города', 'и тарифы'), lead: fill(h.tableLead) })}
         <div class="dhub">
           <div data-acc-group>${groups.map((group) => regionTable(group, g.asOf))}</div>
-          ${note(`<p>${show(fill(h.tableNote))}</p>`)}
+          ${h.tableTerms ? noteMore(show(fill(h.tableNote)), show(fill(h.tableTerms)), { summary: 'Условия тарифа' }) : note(`<p>${show(fill(h.tableNote))}</p>`)}
           <div class="dhub__vl">
             ${label('Владивосток')}
             <h3 class="dhub__vl-title">Самовывоз</h3>
@@ -782,7 +783,7 @@ function waysSection(ctx, h, fill) {
   return html`
     <section class="section section--white" id="sposoby">
       <div class="container">
-        ${head({ label: 'Способы доставки', title: duo('Автовоз, железная дорога', 'или своим ходом'), lead: fill(h.waysLead), actions: post ? more('Разбор в блоге: автовоз, ж/д или своим ходом', post.url) : '' })}
+        ${head({ label: 'Способы доставки', title: duo('Автовоз подходит почти всем,', 'остальные способы — по ситуации'), lead: h.waysLead ? fill(h.waysLead) : '', actions: post ? more('Разбор в блоге: автовоз, ж/д или своим ходом', post.url) : '' })}
         <div class="dways">
           ${h.ways.map(
             (w, i) => html`
@@ -790,7 +791,7 @@ function waysSection(ctx, h, fill) {
             <div class="dway__top">${label(w.label)}${icon(w.icon, 'dway__icon')}</div>
             <div class="dway__head">
               <h3 class="dway__title">${esc(w.title)}</h3>
-              <p class="dway__text">${show(fill(w.text))}</p>
+              ${w.text ? `<p class="dway__text">${show(fill(w.text))}</p>` : ''}
               ${w.key === 'self' && (sc.irkutsk || sc.surgut)
                 ? `<div class="dway__links">${sc.irkutsk ? `<a class="more" href="${u(sc.irkutsk.url)}">${esc(sc.irkutsk.name)} для клиента из${NB}Иркутска</a>` : ''}${sc.surgut ? `<a class="more" href="${u(sc.surgut.url)}">${esc(sc.surgut.name)} для клиента из${NB}Сургута</a>` : ''}</div>`
                 : ''}
@@ -820,9 +821,9 @@ function factorsSection(ctx, h, fill) {
   return html`
     <section class="section" id="chto-vliyaet">
       <div class="container">
-        ${head({ label: 'Что влияет на цену', title: duo('Четыре вещи, которые', 'меняют тариф и срок'), lead: fill(h.factorsLead) })}
+        ${head({ label: 'Что влияет на цену', title: duo('Что прибавляет', 'к тарифу и сроку'), lead: h.factorsLead ? fill(h.factorsLead) : '' })}
         <div class="dfacts">
-          ${h.factors.map((f, i) => fact({ ...values[f.key], name: f.name, text: wj(fill(f.text)), variant: f.variant, i }))}
+          ${h.factors.map((f, i) => fact({ ...values[f.key], name: f.name, text: f.text ? wj(fill(f.text)) : '', variant: f.variant, i }))}
         </div>
       </div>
     </section>`;
@@ -845,7 +846,7 @@ function handoverSection(h, fill) {
               ${ho.steps.map(
                 (s, i) => html`
               <li class="dsteps__item"${reveal(Math.min(i, 4))}>
-                <span class="dsteps__num">${String(i + 1).padStart(2, '0')}</span>
+                ${s.icon ? `<span class="dsteps__icon">${icon(s.icon)}</span>` : `<span class="dsteps__num">${String(i + 1).padStart(2, '0')}</span>`}
                 <div>
                   <h3 class="dsteps__title">${show(fill(s.title))}</h3>
                   <p class="dsteps__text">${show(fill(s.text))}</p>

@@ -56,7 +56,7 @@ ${body}
     <div class="toast" role="status" aria-live="polite" hidden></div>
     <aside class="cookie" id="cookie" aria-label="Настройки cookies" hidden>
       <button class="cookie__close" type="button" data-cookie-choice="necessary" aria-label="Закрыть и оставить только необходимые cookies">${icon('close')}</button>
-      <p>Cookies сохраняют настройки сайта. Это небольшие файлы в браузере. <a href="${u('/politika-konfidencialnosti/')}">Подробнее</a></p>
+      <p>Необходимые cookies хранят настройки сайта. «Принять» включает еще Яндекс Метрику: она показывает, какие страницы полезны. Выбор можно изменить в подвале. <a href="${u('/politika-konfidencialnosti/')}">Подробнее</a></p>
       <div class="cookie__actions">
         <button class="btn cookie__necessary" type="button" data-cookie-choice="necessary">Только необходимые</button>
         <button class="btn btn--primary" type="button" data-cookie-choice="all" data-cookie-accept>Принять</button>

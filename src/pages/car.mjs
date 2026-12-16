@@ -3,6 +3,7 @@ import { html, esc, u, a, img, price, priceShort, km, num, liters, typo, count, 
 import { carLd } from '../lib/seo.mjs';
 import { icon, label, duo, btn, more, reveal, sectionHead, crumbs, carCard, ctaBand, specList, ticks, step, note, countryGen } from '../components/ui.mjs';
 import { steps } from '../data/texts.mjs';
+import { displayBreakdown } from '../data/index.mjs';
 import { popularModelCard, salesManagerCard } from '../components/catalog.mjs';
 import { R } from '../routes.mjs';
 import { selectControl } from '../components/select.mjs';
@@ -82,6 +83,9 @@ function carPage(ctx, car) {
     ['ref', 'car'],
   ].filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&amp;');
   const calculatorUrl = R.calculator + '?' + calcQuery;
+  // дата курса ЦБ, по которому посчитана цена карточки (для лотов из базы цену и дату обновляет сервер)
+  const ratesIso = car.id.startsWith('lot-') ? null : ctx.calc?.defaults?.ratesDate || ctx.calc?.rates?.default;
+  const ratesLabel = ratesIso ? `${dateRu(ratesIso)} года` : '';
   const tags = [
     passing ? '<span class="badge badge--accent">Проходной: 3-5 лет</span>' : '',
     lowFee ? '<span class="badge badge--ok">Льготный утильсбор</span>' : '',
@@ -169,20 +173,21 @@ function carPage(ctx, car) {
               <div class="buybox__price">
                 <div class="buybox__price-value">${car.priceIsPartial ? '<small>от</small> ' : ''}${price(car.priceRub)}</div>
                 <p class="buybox__price-note">${esc(car.priceLabelFull)}${car.priceInCountry?.amount ? ` · ${esc(lcFirst(car.priceInCountry.label))}: ${num(car.priceInCountry.amount)} ${esc(CUR[car.priceInCountry.currency] || car.priceInCountry.currency)}` : ''}</p>
+                ${ratesLabel ? `<p class="buybox__price-date">${typo(`Пример авто под заказ, наличие проверим. Курс ЦБ на ${ratesLabel}.`)}</p>` : ''}
                 <div class="buybox__estimate" data-active-price-offer>
                   ${icon('doc-check')}
                   <div>
-                    <p><strong>Цена без скрытых платежей</strong></p>
+                    <p><strong>${car.priceIsPartial ? 'Утильсбор уточняется' : 'Цена без скрытых платежей'}</strong></p>
                     <p>${typo(car.priceIsPartial
-                      ? 'Утилизационный сбор рассчитаем по документам автомобиля и включим в полную смету. Согласуем её до покупки.'
-                      : 'Согласуем смету до покупки. Цена авто, доставка до Владивостока, таможня, оформление и наша комиссия — отдельными строками.')}</p>
+                      ? 'Сбор зависит от мощности по документам. Рассчитаем его и пришлем полную смету до покупки.'
+                      : 'Смету согласуем до покупки. Доставку в ваш город считаем отдельно.')}</p>
                   </div>
                 </div>
                 ${car.priceBreakdown?.length
                   ? html`<details class="breakdown-box" open>
                   <summary>Из чего складывается цена ${icon('chevron')}</summary>
                   <dl class="breakdown">
-                    ${car.priceBreakdown.map((r) => `<div><dt>${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</dt><dd>${price(r.rub)}</dd></div>`)}
+                    ${displayBreakdown(car.priceBreakdown).map((r) => `<div><dt>${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</dt><dd>${price(r.rub)}</dd></div>`)}
                     ${car.priceIsPartial ? '<div><dt>Утилизационный сбор<small>зависит от мощности, рассчитаем по документам автомобиля</small></dt><dd>уточняется</dd></div>' : ''}
                     <div class="is-total"><dt>${car.priceIsPartial ? 'Итого без утильсбора' : 'Итого во Владивостоке'}</dt><dd>${price(car.priceRub)}</dd></div>
                   </dl>
@@ -190,7 +195,7 @@ function carPage(ctx, car) {
                   : ''}
                 ${feeDoubt ? `<div class="buybox__flag">${note(typo(feeDoubt))}</div>` : ''}
                 ${car.priceNotice ? `<p class="breakdown__note">${typo(esc(car.priceNotice))}</p>` : ''}
-                <p class="breakdown__note">Расчет предварительный: итог зависит от курса валют на день оплаты и результата торгов. Доставка в ваш город считается отдельно.</p>
+                <p class="breakdown__note">Расчет предварительный: итог зависит от курса на день оплаты и результата торгов.</p>
               </div>
               <div class="buybox__actions">
                 ${cta('Заказать такой автомобиль')}

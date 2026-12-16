@@ -60,7 +60,8 @@ const daysText = (city) => String(city.daysLabel || '').replace(/\s*дн\.?$/, '
 function enrich(ctx) {
   const extra = ctx.content.cases || {};
   return ctx.cases.map((c, i) => {
-    const st = statusOf(c);
+    // «Прибыл во Владивосток»: машина доставлена во Владивосток, но клиенту еще не выдана (statusCode в тексте кейса)
+    const st = extra[c.slug]?.statusCode === 'arrived' ? { ...STATUS.delivered, label: 'Прибыл во Владивосток' } : statusOf(c);
     const size = imgSize(c.image) || (c.imageSize ? { w: c.imageSize[0], h: c.imageSize[1] } : null);
     const city = c.clientCity ? ctx.cities.find((x) => x.name === c.clientCity) || null : null;
     const specs = c.specs || {};
@@ -672,10 +673,10 @@ function casePage(ctx, list, c) {
     f.grade && c.grade && gradeMeaning ? { q: fill(f.grade.q, vars), a: fill(f.grade.a, vars) } : null,
   ].filter(Boolean);
 
-  const story = (ex.story?.length ? ex.story : [`Автомобиль клиента Макс Групп: ${c.name}. Статус: ${c.st.label.toLowerCase()}.`]).map((p) => tt(p)).join('\n\n');
+  const story = (ex.story?.length ? ex.story : [`Автомобиль клиента Макс Групп: ${c.name}. Статус: ${c.st.label[0].toLowerCase() + c.st.label.slice(1)}.`]).map((p) => tt(p)).join('\n\n');
   const cta = c.st.key === 'delivered' ? t.cta.delivered : t.cta.other;
   const ctaTitle = c.multi ? duo('Хотите такой же', 'автомобиль?') : duo(fill(cta.title[0], { short: c.short }), fill(cta.title[1], { short: c.short }));
-  const alt = `${c.name}${from ? ` ${c.cn.from}` : ''}, ${c.st.label.toLowerCase()}, автомобиль клиента Макс Групп`;
+  const alt = `${c.name}${from ? ` ${c.cn.from}` : ''}, ${c.st.label[0].toLowerCase() + c.st.label.slice(1)}, автомобиль клиента Макс Групп`;
 
   const deal = () => html`
               ${c.price

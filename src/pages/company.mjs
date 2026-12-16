@@ -108,7 +108,6 @@ function varResolver(ctx) {
     // собственный профиль расходов заказчика (статьи расчета из карточек каталога maxgroupvl.ru)
     mgVlad: safe(() => price(c.defaults?.vladivostokRub ?? c.costs.maxGroupSite.vladivostokRub)),
     mgLogistics: safe(() => price(c.defaults?.localLogisticsRub ?? c.costs.maxGroupSite.localLogisticsRub)),
-    mgCommMin: safe(() => price(Math.min(...c.defaults.commissionTiers.map((x) => x.commissionRub)))),
   };
   const BREAKDOWN = [
     ['carPriceRub', 'автомобиль'],
@@ -118,9 +117,9 @@ function varResolver(ctx) {
     ['vatRub', 'НДС'],
     ['customsFeeRub', 'таможенный сбор'],
     ['utilRub', 'утилизационный сбор'],
-    ['vladivostokRub', 'оформление во Владивостоке'],
+    // услуги компании входят в оформление: отдельной статьей «комиссия» не показываем
+    ['vladivostokRub', 'оформление и услуги во Владивостоке', (r) => r.vladivostokRub + (r.commissionRub || 0)],
     ['localLogisticsRub', 'местная логистика'],
-    ['commissionRub', 'комиссия'],
   ];
 
   return (key) => {
@@ -131,7 +130,7 @@ function varResolver(ctx) {
       if (!ex) return null;
       if (p[2] === 'price') return num(ex.input.price);
       if (p[2] === 'breakdown') {
-        const rows = BREAKDOWN.filter(([k]) => ex.result[k] > 0).map(([k, name]) => `${name} ${price(ex.result[k])}`);
+        const rows = BREAKDOWN.filter(([k]) => ex.result[k] > 0).map(([k, name, value]) => `${name} ${price(value ? value(ex.result) : ex.result[k])}`);
         return rows.length >= 4 ? rows.join(', ') : null;
       }
       return typeof ex.result[p[2]] === 'number' ? price(ex.result[p[2]]) : null;
@@ -1082,7 +1081,8 @@ function privacyPage(ctx) {
               (s) => html`
             <h2 id="${s.id}">${esc(s.title)}</h2>
             ${s.paragraphs.map((x) => `<p>${esc(x)}</p>`)}
-            ${s.list?.length ? `<ul>${s.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`
+            ${s.list?.length ? `<ul>${s.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+            ${/cookie/i.test(s.title) ? '<p><button class="link" type="button" data-cookie-settings>Изменить выбор cookie на этом сайте</button></p>' : ''}`
             )}
             <p class="muted small">Обновлено ${esc(t.updated)}</p>
           </article>

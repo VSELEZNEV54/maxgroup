@@ -376,19 +376,20 @@ function tocBlock(p) {
             </details>`;
 }
 
-function articleContact(manager, p) {
+function articleContact(manager, p, o = {}) {
   return html`<details class="article-contact" open data-article-contact>
     <summary>
       <span class="article-contact__photo">${img({ src: manager.photo, alt: '', cls: 'sales-portrait', sizes: '48px' })}</span>
-      <span><strong>Рассчитать стоимость авто</strong><span class="article-contact__byline">${esc(manager.name)}<br>${esc(manager.role)}</span></span>
+      <span><strong>${esc(o.title || 'Рассчитать стоимость авто')}</strong><span class="article-contact__byline">${esc(manager.name)}<br>${esc(manager.role)}</span></span>
       <span class="article-contact__toggle" aria-hidden="true">${icon('chevron')}</span>
     </summary>
-    ${leadForm({ fields: ['phone'], cta: 'Получить расчет', subject: 'Расчет автомобиля по статье «' + shortTitle(p) + '»' })}
+    ${leadForm({ fields: o.fields || ['phone'], cta: o.cta || 'Получить расчет', subject: o.subject || 'Расчет автомобиля по статье «' + shortTitle(p) + '»', tag: o.tag, formId: o.formId })}
   </details>`;
 }
 
-export function articleSidebar(manager, p) {
-  return html`<aside class="article-aside">${tocBlock(p)}${articleContact(manager, p)}</aside>`;
+/** contact — другая форма в боковой колонке: { title, cta, subject, fields } (по умолчанию расчет стоимости) */
+export function articleSidebar(manager, p, contact) {
+  return html`<aside class="article-aside">${tocBlock(p)}${articleContact(manager, p, contact)}</aside>`;
 }
 
 /** Блок в конце статьи: автор — редакция, вопросы по статье принимает менеджер (общая форма заявки) */

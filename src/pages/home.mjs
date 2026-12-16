@@ -30,7 +30,7 @@ function hero() {
           <div class="hero__side" data-hero-in style="--i:2">
             <p class="lead">${typo('Максимально прозрачный процесс импорта: подбираем, проверяем, покупаем и привозим автомобиль под ваш запрос и бюджет.')}</p>
             <div class="hero__actions">
-              ${btn('Рассчитать стоимость', R.calculator, { variant: 'light', modal: 'request', subject: 'Расчет стоимости авто (главная, первый экран)' })}
+              ${btn('Получить расчет', R.calculator, { variant: 'light', modal: 'request', subject: 'Расчет стоимости авто (главная, первый экран)' })}
               ${btn('Смотреть каталог', R.catalog, { variant: 'ghost' })}
             </div>
           </div>

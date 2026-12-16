@@ -96,7 +96,7 @@ function facts(ctx, rules, examples) {
     feeMax: rub(raw.customsFee.scale[raw.customsFee.scale.length - 1].feeRub),
     vl: rub(c.vladivostok),
     logistics: rub(c.logistics),
-    commissionMin: rub(c.commission[0][1]),
+    vlServices: rub(c.vladivostok + c.commission[0][1]),
     jpCc: lit(rules.limits.japan.maxCc),
     krCc: lit(rules.limits.korea.maxCc),
     krUsd: num(rules.limits.korea.maxUsd) + NB + '$',
@@ -147,7 +147,7 @@ function howSection(c) {
           <div class="split__sticky"${reveal()}>
             ${label('Методика')}
             <h2>${duo('Как мы считаем', 'цену под ключ')}</h2>
-            <p class="lead">${typo(c.howLead)}</p>
+            ${c.howLead ? `<p class="lead">${typo(c.howLead)}</p>` : ''}
             <div class="calc-formula" aria-label="Формула итога">
               <span>Итог</span><i>=</i><span>автомобиль</span><i>+</i><span>расходы за рубежом</span><i>+</i><span>пошлина</span><i>+</i><span>сбор</span><i>+</i><span>утильсбор</span><i>+</i><span>Владивосток</span><i>+</i><span>доставка</span>
             </div>
@@ -187,18 +187,6 @@ function tablesSection(ctx, c, rules, f) {
   const eur = rules.rates.EUR;
   const base = raw.utilFee.baseRateRub;
   const T = c.tables;
-  const tiers = rules.costs.commission;
-  const commissionStep = rules.costs.commissionStep;
-  const [commissionLimit, estimatedCommission] = tiers.at(-1);
-  const commissions = table(['Цена самого автомобиля в рублях', 'Комиссия'], tiers.map(([limit, amount], i) => {
-    const previous = i ? tiers[i - 1][0] : 0;
-    const range = limit == null ? 'Свыше ' + rub(previous) : (i ? 'От ' + rub(previous + commissionStep) + ' до ' : 'До ') + rub(limit);
-    return [range, rub(amount)];
-  }), { numCols: [1] });
-  const commissionIntro = 'Ступень зависит от цены покупки автомобиля до доставки и таможенного оформления.';
-  const commissionRounding = commissionStep === 1000 ? ' Для выбора ступени цену округляем вниз до целой тысячи рублей.' : '';
-  const commissionEstimate = commissionLimit == null ? '' : ` Для авто дороже ${rub(commissionLimit)} в предварительный итог закладываем ${rub(estimatedCommission)}. Точную комиссию уточнит менеджер.`;
-
   // 1. единая ставка для авто старше 3 лет
   const used = table(
     ['Объем двигателя', '3–5 лет, €/см³', 'Старше 5 лет, €/см³', 'Пример двигателя', 'Пошлина, 3–5 лет', 'Пошлина, старше 5 лет'],
@@ -286,7 +274,6 @@ function tablesSection(ctx, c, rules, f) {
           lead: T.lead,
         })}
         <div class="calc-sheets" data-acc-group>
-          ${sheet({ id: 'komissiya', t: { title: 'Комиссия Макс Групп', text: commissionIntro + commissionRounding + commissionEstimate, source: 'Шкала комиссии Макс Групп' }, body: commissions })}
           ${sheet({ id: 'stavki-poshlina', t: T.used, wide: true, body: `<p class="calc-sheet__cap">Единая ставка и пример пошлины по курсу евро ${f.eur} ₽${SWIPE}</p>${used}` })}
           ${sheet({ id: 'stavki-do-3-let', t: T.fresh, body: fresh })}
           ${sheet({ id: 'stavki-utilsbor', t: T.util, wide: true, body: `<p class="calc-sheet__cap">ДВС и обычные гибриды · ${f.year} год · ₽, до 3 лет / старше 3 лет${SWIPE}</p>${util}` })}
@@ -318,7 +305,7 @@ function limitsSection(c, f) {
       <div class="container">
         ${sectionHead({
           label: `Важно знать · ${f.year}`,
-          title: duoPlain('Что не входит в расчет.', `Правила ${f.year} года`),
+          title: duoPlain('Что не входит в расчет', 'и главное про утильсбор'),
           lead: c.limitsLead,
         })}
         <div class="calc-limits__grid">
@@ -352,7 +339,6 @@ function faqSection(faq) {
           <div class="split__sticky"${reveal()}>
             ${label('Вопросы и ответы')}
             <h2>${duo('О пошлине, утильсборе', 'и точности расчета')}</h2>
-            <p class="lead">${typo('Коротко о том, как считаются таможенные платежи и что влияет на итог. Не нашли ответ? Спросите менеджера.')}</p>
             ${more('Все вопросы', R.faq)}
           </div>
           <div class="split__body">

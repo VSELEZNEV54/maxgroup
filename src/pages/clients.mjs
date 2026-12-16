@@ -57,7 +57,10 @@ export function clientPages(ctx) {
           ${pageHead({ crumbs: paymentCrumbs, h1: typo(esc(payment.title)), lead: payment.description })}
           <section class="section section--white article-body">
             <div class="container article-layout">
-              ${articleSidebar(ctx.site.salesManager, { ...payment, toc: article.toc })}
+              ${articleSidebar(ctx.site.salesManager, { ...payment, toc: article.toc }, {
+                title: 'Уточнить статус заказа', cta: 'Узнать статус', subject: 'Статус заказа', fields: ['phone', 'order'],
+                tag: 'order', formId: 'posle-oplaty.status',
+              })}
               <div class="article-main">
                 <div class="prose article-prose">${article.html}</div>
                 <div class="u-mt-7">${more('Все руководства для клиентов', clients.url)}</div>

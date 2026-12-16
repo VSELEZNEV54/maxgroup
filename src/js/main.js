@@ -581,6 +581,12 @@
       if (t) { if (!t.dataset.def) t.dataset.def = t.textContent; t.textContent = ds.modalTitle || t.dataset.def; }
       if (x) { if (!x.dataset.def) x.dataset.def = x.textContent; x.textContent = ds.modalText || x.dataset.def; }
       if (l) { if (!l.dataset.def) l.dataset.def = l.textContent; l.textContent = ds.modalLabel || l.dataset.def; }
+      // кнопка отправки называет тот же результат, что и кнопка, открывшая окно
+      var send = $('form button[type="submit"]', dlg);
+      if (send) { if (!send.dataset.def) send.dataset.def = send.textContent; send.textContent = ds.modalCta || send.dataset.def; }
+      // город доставки со страницы города уходит в заявку отдельным полем
+      var cityInput = $('input[type="hidden"][name="city"]', dlg);
+      if (cityInput) cityInput.value = ds.modalCity || '';
       // поле «Какой автомобиль»: подставляем авто с кнопки, но не стираем то, что посетитель ввел сам
       var car = $('input[name="car"]', dlg);
       if (car) {
@@ -916,33 +922,42 @@
   if (cookie) {
     var choice;
     try { choice = localStorage.getItem('mg-cookie'); } catch (err) { /* приватный режим */ }
+    var cookieTimer;
+    var onFirstScroll = function () { if (window.scrollY > 80) showCookie(); };
+    var stopCookieTimer = function () {
+      window.removeEventListener('scroll', onFirstScroll);
+      clearTimeout(cookieTimer);
+    };
+    var showCookie = function () {
+      stopCookieTimer();
+      cookie.hidden = false;
+      cookie.classList.add('is-visible');
+    };
+    var hideCookie = function () {
+      stopCookieTimer();
+      cookie.hidden = true;
+      cookie.classList.remove('is-visible');
+    };
+    cookie.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-cookie-choice]');
+      if (!button) return;
+      try { localStorage.setItem('mg-cookie', button.dataset.cookieChoice); } catch (err) { /* нет доступа */ }
+      hideCookie();
+    });
+    window.addEventListener('storage', function (event) {
+      if (event.key === 'mg-cookie' && (event.newValue === 'necessary' || event.newValue === 'all')) hideCookie();
+    });
+    // «Настройки cookie» в подвале и в политике снова открывают баннер, чтобы поменять выбор
+    doc.addEventListener('click', function (event) {
+      if (!event.target.closest('[data-cookie-settings]')) return;
+      event.preventDefault();
+      showCookie();
+      var focus = cookie.querySelector('[data-cookie-accept]');
+      if (focus) focus.focus();
+    });
     if (choice !== 'necessary' && choice !== 'all') {
-      var stopCookieTimer = function () {
-        window.removeEventListener('scroll', onFirstScroll);
-        clearTimeout(cookieTimer);
-      };
-      var showCookie = function () {
-        stopCookieTimer();
-        cookie.hidden = false;
-        cookie.classList.add('is-visible');
-      };
-      var hideCookie = function () {
-        stopCookieTimer();
-        cookie.hidden = true;
-        cookie.classList.remove('is-visible');
-      };
-      var onFirstScroll = function () { if (window.scrollY > 80) showCookie(); };
-      var cookieTimer = setTimeout(showCookie, 12000);
+      cookieTimer = setTimeout(showCookie, 12000);
       window.addEventListener('scroll', onFirstScroll, { passive: true });
-      cookie.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-cookie-choice]');
-        if (!button) return;
-        try { localStorage.setItem('mg-cookie', button.dataset.cookieChoice); } catch (err) { /* нет доступа */ }
-        hideCookie();
-      });
-      window.addEventListener('storage', function (event) {
-        if (event.key === 'mg-cookie' && (event.newValue === 'necessary' || event.newValue === 'all')) hideCookie();
-      });
     }
   }
 
