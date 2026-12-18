@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 import styles from './Panel.module.css';
 import site from './Site.module.css';
 import {Icon} from './PanelShell';
@@ -9,7 +9,7 @@ import type {Slot} from '../../server/revisions';
 
 /*
  * Visual page editor in the manner of the Taximania panel: the whole page, a block toolbar on hover,
- * text edited in place and photos replaced by click. Every change goes to the page draft at once;
+ * text and photos selected by click. Editor saves go to the page draft.
  * «Опубликовать» turns the draft into a revision that the site renders.
  * The preview runs without page scripts (sandbox); the panel attaches all listeners from outside.
  */
@@ -17,6 +17,7 @@ type Changes = Record<string, unknown>;
 type Blocks = {order: string[]; hidden: string[]; deleted: string[]};
 type Device = 'desktop' | 'tablet' | 'mobile';
 type Photo = {src: string; width?: number; height?: number};
+type SelectedText = {node: HTMLElement; key: string; initial: string};
 const devices: [Device, string][] = [['desktop', 'Компьютер'], ['tablet', 'Планшет'], ['mobile', 'Телефон']];
 const kinds = ['text', 'image', 'background', 'button'] as const;
 const LOCKED = '[data-office-locked],form,[data-car],[data-price],[data-calc],[data-calc-mini],[data-server-catalog],[data-model-offers],[data-quiz]';
@@ -37,10 +38,8 @@ html[data-office-edit] { scroll-behavior: auto !important; }
 [data-office-edit] [data-reveal], [data-office-edit] [data-hero-in], [data-office-edit] [data-split] .w { opacity: 1 !important; transform: none !important; transition: none !important; }
 [data-office-edit] :is(.chat-launch, .chat, .dock, .cookie, .toast, .drawer, .float-cta, [data-contact-launcher]) { display: none !important; }
 [data-office-edit] .header { position: absolute !important; }
-[data-office-text] { cursor: text; transition: box-shadow .15s, background-color .15s; }
-[data-office-text]:hover { box-shadow: 0 0 0 1px rgba(35, 64, 158, .65); }
-.office-editing { outline: none !important; box-shadow: 0 0 0 2px #23409e !important; background: rgba(255, 255, 255, .92) !important; color: #0a0c0f !important; -webkit-text-fill-color: #0a0c0f !important; }
-.office-saving { opacity: .6; }
+[data-office-text] { cursor: text; }
+[data-office-text]:hover, .office-editing { outline: 2px solid #23409e; outline-offset: 2px; }
 .office-saved { box-shadow: 0 0 0 2px #17854a !important; }
 [data-office-locked] { cursor: not-allowed; }
 [data-office-deleted] { display: none !important; }
@@ -77,7 +76,10 @@ function previewDocument(html: string, path: string) {
   doc.querySelectorAll('[data-reveal], [data-split]').forEach(el => el.classList.add('is-in'));
   doc.querySelectorAll('a[href], area[href]').forEach(el => { el.setAttribute('href', '#'); for (const a of ['target', 'download', 'ping']) el.removeAttribute(a); });
   doc.querySelectorAll('input, textarea').forEach(el => el.setAttribute('readonly', ''));
-  doc.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+  doc.querySelectorAll('[contenteditable], [autofocus]').forEach(el => {
+    el.removeAttribute('contenteditable');
+    el.removeAttribute('autofocus');
+  });
   doc.querySelectorAll('video,audio').forEach(el => { el.removeAttribute('autoplay'); el.setAttribute('preload', 'none'); });
   const style = doc.createElement('style');
   style.textContent = frameCss;
@@ -155,7 +157,13 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{text: string; error?: boolean} | null>(null);
+  const [textSaving, setTextSaving] = useState(false);
+  const [textError, setTextError] = useState('');
   const frame = useRef<HTMLIFrameElement>(null);
+  const attachedDocument = useRef<Document | null>(null);
+  const textDialog = useRef<HTMLDialogElement>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const selectedText = useRef<SelectedText | null>(null);
   const color = useRef<HTMLInputElement>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -189,6 +197,17 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
     return () => controller.abort();
   }, [resource.path, attempt]);
 
+  useEffect(() => {
+    if (!markup) return;
+    // The document can be interactive before the preview's images have finished loading.
+    let animationFrame = 0;
+    function attach() {
+      if (!connectPreview()) animationFrame = requestAnimationFrame(attach);
+    }
+    attach();
+    return () => cancelAnimationFrame(animationFrame);
+  }, [markup]);
+
   function say(text: string, ms = 4500) {
     clearTimeout(hintTimer.current);
     setHint(text);
@@ -196,7 +215,7 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
   }
   function notice(text: string, error = false) { setToast({text, error}); setTimeout(() => setToast(null), 4500); }
 
-  async function save(patch: Changes) {
+  async function save(patch: Changes, reportError = (message: string) => notice(message, true)) {
     setStatus('Сохраняю…');
     try {
       const result = await api<{draft: Changes}>('/api/office/pages/draft/', {path: resource.path, changes: patch});
@@ -207,7 +226,7 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
       return true;
     } catch (e) {
       setStatus('Не сохранено');
-      notice(e instanceof Error ? e.message : 'Не удалось сохранить.', true);
+      reportError(e instanceof Error ? e.message : 'Не удалось сохранить.');
       return false;
     }
   }
@@ -279,9 +298,52 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
     input.click();
   }
 
-  function loaded() {
+  function openText(node: HTMLElement) {
+    const key = node.getAttribute('data-office-text');
+    const dialog = textDialog.current, input = textInput.current;
+    if (!key || fields[key]?.kind !== 'text' || !dialog || !input || dialog.open) return;
+    const lead = node.firstChild?.nodeType === Node.TEXT_NODE ? node.firstChild.textContent : '';
+    const initial = ((node.children.length ? lead : node.textContent) || '').trim();
+    selectedText.current = {node, key, initial};
+    node.classList.add('office-editing');
+    input.value = initial;
+    setTextError('');
+    dialog.showModal();
+    input.focus();
+    input.select();
+  }
+
+  function clearTextSelection() {
+    selectedText.current?.node.classList.remove('office-editing');
+    selectedText.current = null;
+  }
+
+  async function saveText(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const selection = selectedText.current;
+    const input = textInput.current;
+    if (!selection || !input || textSaving) return;
+    const {node, key, initial} = selection;
+    const value = input.value.replace(/[ \t\r\n\f]+/g, ' ').trim();
+    if (!value) { setTextError('Введите текст.'); return; }
+    if (value === initial.replace(/[ \t\r\n\f]+/g, ' ')) { textDialog.current?.close(); return; }
+    setTextError('');
+    setTextSaving(true);
+    const ok = await save({[key]: value}, setTextError);
+    setTextSaving(false);
+    if (!ok) return;
+    applyValue(node.ownerDocument, key, fields[key], value);
+    textDialog.current?.close();
+    node.classList.add('office-saved');
+    setTimeout(() => node.classList.remove('office-saved'), 900);
+    notice('Текст сохранён в черновик');
+  }
+
+  function connectPreview() {
     const found = frame.current?.contentDocument;
-    if (!found?.querySelector('main')) return;
+    if (!found || found.readyState === 'loading' || !found.querySelector('main')) return false;
+    if (attachedDocument.current === found) return true;
+    attachedDocument.current = found;
     const doc: Document = found;
     for (const [key, value] of Object.entries(live.current.draft)) if (fields[key] && key !== '@blocks') applyValue(doc, key, fields[key], value);
     arrangeDom(doc, live.current.blocks);
@@ -304,7 +366,7 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
     outline.hidden = bar.hidden = imgButton.hidden = true;
     doc.body.append(outline, bar, imgButton);
 
-    let current: HTMLElement | null = null, photo: HTMLImageElement | null = null, editing: HTMLElement | null = null, owner: HTMLElement | null = null, original = '';
+    let current: HTMLElement | null = null, photo: HTMLImageElement | null = null;
     const visible = () => Array.from(doc.querySelectorAll('main > [data-office-block]:not([data-office-deleted])'));
     const background = (block: HTMLElement) => block.matches('[data-office-background]') ? block : block.querySelector<HTMLElement>('[data-office-background]');
     function place() {
@@ -354,45 +416,6 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
       blockOp(act, key)?.then(() => { if (act === 'delete') current = null; place(); block.scrollIntoView({block: 'nearest'}); });
     });
 
-    function startEdit(el: HTMLElement) {
-      if (owner === el) return;
-      if (editing) finishEdit();
-      let target = el;
-      if (el.children.length) {
-        // A two-tone heading: edit only the leading text, the inline part is a separate unit.
-        const lead = el.firstChild;
-        if (lead?.nodeType !== Node.TEXT_NODE || !lead.textContent?.trim()) return;
-        target = doc.createElement('span');
-        target.className = 'office-run';
-        el.insertBefore(target, lead);
-        target.append(lead);
-      }
-      owner = el;
-      editing = target;
-      original = target.textContent || '';
-      target.setAttribute('contenteditable', 'plaintext-only');
-      if (target.contentEditable !== 'plaintext-only') target.setAttribute('contenteditable', 'true');
-      target.classList.add('office-editing');
-      target.focus();
-    }
-    async function finishEdit() {
-      const el = editing, unit = owner;
-      if (!el || !unit) return;
-      editing = owner = null;
-      const value = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      const run = el !== unit;
-      if (run) el.replaceWith(doc.createTextNode(original));
-      else { el.removeAttribute('contenteditable'); el.classList.remove('office-editing'); el.textContent = original; }
-      if (value === original.replace(/\s+/g, ' ').trim()) return;
-      if (!value) { say('Текст не может быть пустым. Чтобы убрать блок целиком, скройте его.'); return; }
-      setLead(unit, value);
-      unit.classList.add('office-saving');
-      const ok = await save({[unit.getAttribute('data-office-text')!]: value});
-      unit.classList.remove('office-saving');
-      if (!ok) { setLead(unit, original.trim()); return; }
-      unit.classList.add('office-saved');
-      setTimeout(() => unit.classList.remove('office-saved'), 900);
-    }
     const block = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
     for (const type of ['submit', 'auxclick', 'dragstart']) doc.addEventListener(type, block, true);
     doc.addEventListener('click', event => {
@@ -401,32 +424,11 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
       event.preventDefault();
       if (target.closest('.office-img')) { if (photo) replaceImage(photo); return; }
       const unit = target.closest<HTMLElement>('[data-office-text]');
-      if (unit && !unit.closest(LOCKED)) return startEdit(unit);
-      if (editing && !target.closest('.office-editing')) finishEdit();
-      if (target.closest(LOCKED)) say('Этот блок заполняется автоматически: автомобили, цены и формы меняются в своих разделах.');
+      if (unit && !target.closest(LOCKED)) return openText(unit);
+      if (target.closest(LOCKED)) say('Данные об автомобилях, цены и формы меняются в своих разделах.');
       else if (!target.closest('img[data-office-image]')) say('У этого элемента нет текста для правки. Действия с блоком — на панели над ним.', 3500);
     }, true);
-    doc.addEventListener('focusout', event => {
-      if (event.target === editing) setTimeout(() => { if (doc.activeElement !== editing) finishEdit(); }, 0);
-    });
-    doc.addEventListener('keydown', event => {
-      if (!editing) return;
-      if (event.key === 'Escape') { editing.textContent = original; finishEdit(); }
-      else if (event.key === 'Enter') { event.preventDefault(); const el = editing; finishEdit(); el.blur(); }
-      else if ((event.metaKey || event.ctrlKey) && event.code === 'KeyA') {
-        event.preventDefault();
-        const range = doc.createRange();
-        range.selectNodeContents(editing);
-        const selection = doc.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
-    });
-    doc.addEventListener('paste', event => {
-      if (!editing) return;
-      event.preventDefault();
-      doc.execCommand('insertText', false, (event.clipboardData?.getData('text/plain') || '').replace(/\s*\n\s*/g, ' '));
-    });
+    return true;
   }
 
   function scrollTo(key: string) {
@@ -518,10 +520,31 @@ export function PageEditor({detail, login}: {detail: PageDetail; login: string})
       <div className={site.frameWrap} data-device={device}>
         {failed ? <div className={site.frameMessage} role="alert">Страница не загрузилась. <button type="button" className={styles.btn + ' ' + styles.btnLight + ' ' + styles.btnSm} onClick={() => setAttempt(a => a + 1)}>Повторить</button></div>
           : !markup ? <p className={site.frameMessage} role="status">Загружаю страницу…</p>
-          : <iframe ref={frame} key={attempt} title="Страница в редакторе" sandbox="allow-same-origin" srcDoc={markup} onLoad={loaded}/>}
+          : <iframe ref={frame} key={attempt} title="Страница в редакторе" sandbox="allow-same-origin" srcDoc={markup}/>}
       </div>
       {hint && <div className={site.hintBar} role="status">{hint}</div>}
     </div>
+    <dialog ref={textDialog} className={site.textDialog} aria-labelledby="office-text-title" onClose={clearTextSelection}
+      onCancel={event => { if (textSaving) event.preventDefault(); }}>
+      <form onSubmit={saveText}>
+        <h2 id="office-text-title">Редактирование текста</h2>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Текст на странице</span>
+          <textarea ref={textInput} className={styles.textarea} rows={4} maxLength={6000} readOnly={textSaving} aria-invalid={Boolean(textError)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}/>
+        </label>
+        {textError && <p className={site.textError} role="alert">{textError}</p>}
+        <div className={site.textActions}>
+          <button type="button" className={styles.btn + ' ' + styles.btnLight} disabled={textSaving} onClick={() => textDialog.current?.close()}>Отмена</button>
+          <button type="submit" className={styles.btn} disabled={textSaving}>{textSaving ? 'Сохраняю…' : 'Сохранить в черновик'}</button>
+        </div>
+      </form>
+    </dialog>
     <input ref={color} className={site.colorInput} type="color" tabIndex={-1} aria-hidden="true"/>
     {settings && <PageSettings path={resource.path} onClose={() => setSettings(false)} onSaved={() => notice('Настройки сохранены и опубликованы.')}/>}
     {toast && <div className={styles.toast + (toast.error ? ' ' + styles.toastErr : '')} role={toast.error ? 'alert' : 'status'}>{toast.text}</div>}

@@ -115,6 +115,12 @@
 .frameMessage { margin: auto; padding: 24px; text-align: center; color: var(--p-muted); }
 .hintBar { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 3; width: max-content; max-width: min(640px, calc(100% - 32px)); padding: 10px 18px; border-radius: 14px; text-align: center; line-height: 1.4;
   background: var(--p-dark); color: #fff; font-size: 13.5px; box-shadow: var(--p-shadow); pointer-events: none; }
+.textDialog { width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(16px, 4vw, 24px);
+  border: 0; border-radius: var(--p-r-md); background: var(--p-card); color: var(--p-text); box-shadow: var(--p-shadow); }
+.textDialog::backdrop { background: rgba(10, 12, 15, .42); }
+.textDialog h2 { margin: 0 0 16px; font-size: 22px; font-weight: 600; }
+.textActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.textError { margin: 8px 0 0; color: var(--p-red); font-size: 14px; }
 .colorInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 @media (max-width: 1100px) { .status, .hideMd { display: none; } }
