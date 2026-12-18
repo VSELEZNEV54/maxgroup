@@ -1064,6 +1064,12 @@ a.co-info__mid:hover {
   margin-bottom: auto;
 }
 
+@media (min-width: 601px) {
+  .co-channels:not(.co-channels--2) .co-channel__top {
+    margin-bottom: var(--sp-5);
+  }
+}
+
 .co-channel__icon {
   width: 28px;
   height: 28px;
