@@ -32,6 +32,7 @@
 .video-socials__link--telegram { --social-fill: #1277aa; }
 .video-socials__link--youtube { --social-fill: #db002c; }
 .video-socials__link--instagram { --social-fill: linear-gradient(110deg, #b84b0e, #c22558 45%, #6e3fd0); }
+.video-socials__link--vk { --social-fill: #006be6; }
 
 .video-socials__icon {
   display: grid;
@@ -49,8 +50,12 @@
   --btn-bg: linear-gradient(rgb(0 0 0 / 9%) 0 100%), var(--social-fill);
 }
 
+@media (max-width: 880px) {
+  .video-socials { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 600px) {
-  .video-socials { grid-auto-flow: row; }
+  .video-socials { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* --- Баннер автокредита ----------------------------------------------------------------- */

@@ -343,14 +343,14 @@ function videoSection(ctx) {
   const { site, source } = ctx;
   const videos = source.videos || [];
   if (!videos.length) return '';
-  const socials = ['telegram', 'youtube', 'instagram'].filter((key) => site.socials[key]?.url);
+  const socials = ['telegram', 'youtube', 'instagram', 'vk'].filter((key) => site.socials[key]?.url);
   return html`
     <section class="section section--white" id="video">
       <div class="container">
         ${sectionHead({
           label: 'Видео и соцсети',
           title: duo('Смотрите наши обзоры', 'и подборки авто'),
-          lead: 'Реальные цены, честные обзоры и новости авторынка в Instagram, Telegram и на YouTube.',
+          lead: 'Реальные цены, обзоры и новости авторынка в Telegram, на YouTube, в Instagram и ВКонтакте.',
           aside: railNav(),
         })}
         ${rail(

@@ -190,8 +190,8 @@ body:has(dialog:modal, .drawer.is-open) .chat-launch { visibility: hidden; }
 .chat-menu__row--chat small { color: inherit; }
 .chat-menu__socials { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 .chat-menu__socials h3 { font-size: var(--fs-sm); font-weight: var(--w-semi); }
-.chat-menu__social-links { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-.chat-menu__social-links .icon-btn { width: 44px; height: 44px; }
+.chat-menu__social-links { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.chat-menu__social-links .icon-btn { width: 44px; height: auto; aspect-ratio: 1; }
 .chat-menu__social-links .icon-btn:hover {
   background: var(--card);
   border-color: var(--brand-gradient-end);

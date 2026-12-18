@@ -68,6 +68,7 @@ export const site = {
     max: co.links.max ? { name: 'MAX', url: co.links.max } : null,
     instagram: { name: 'Instagram', url: co.links.instagram, handle: '@max.group.auto' },
     youtube: { name: 'YouTube', url: co.links.youtube, handle: '@MaxGroupAuto' },
+    vk: { name: 'ВКонтакте', url: 'https://vk.ru/maxgroup_auto', handle: '@maxgroup_auto' },
   },
 
   // Рейтинг из блока отзывов на сайте заказчика: 13 отзывов, все 5,0 (12 — 2ГИС, 1 — Яндекс Карты).

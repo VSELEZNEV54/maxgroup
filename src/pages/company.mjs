@@ -313,14 +313,16 @@ const channelTile = ({ href, iconName, name, handle, text, i = 0, tag = 'h3' }) 
             <span class="co-channel__text">${typo(text)}</span>
           </a>`;
 
-/** Три карточки соцсетей с текстами заказчика (source.social.cards) */
+/** Карточки сообществ на страницах контактов и видео. */
 function socialTiles(ctx, { tag = 'h3' } = {}) {
   const { site, source } = ctx;
+  const { vk } = site.socials;
   const meta = { Instagram: { iconName: 'instagram', handle: site.socials.instagram?.handle, star: true }, Telegram: { iconName: 'telegram', handle: site.socials.telegram?.handle }, YouTube: { iconName: 'youtube', handle: site.socials.youtube?.handle } };
   const cards = (source.social?.cards || []).filter((c) => meta[c.name]);
   return html`
         <div class="co-channels">
           ${cards.map((c, i) => channelTile({ href: c.url, iconName: meta[c.name].iconName, name: c.name + (meta[c.name].star ? '*' : ''), handle: meta[c.name].handle, text: c.text, i, tag }))}
+          ${vk?.url ? channelTile({ href: vk.url, iconName: 'vk', name: vk.name, handle: vk.handle, text: 'Присоединяйтесь к сообществу Макс Групп и следите за новостями компании.', i: cards.length, tag }) : ''}
         </div>
         ${cards.some((c) => meta[c.name].star) && source.company?.instagramDisclaimer ? `<p class="co-footnote">${esc(source.company.instagramDisclaimer)}</p>` : ''}`;
 }
@@ -966,7 +968,7 @@ function videoPage(ctx) {
     render: () => html`
     ${pageHead({
       crumbs,
-      label: 'Instagram · Telegram · YouTube',
+      label: 'Instagram · Telegram · YouTube · ВКонтакте',
       h1: duo(t.h1Main, t.h1Mute),
       lead: t.lead,
       kv: [

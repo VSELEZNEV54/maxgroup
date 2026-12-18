@@ -1031,7 +1031,7 @@ a.co-info__mid:hover {
 
 .co-channels {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gap);
 }
 
@@ -1141,14 +1141,25 @@ a.co-info__mid:hover {
   color: var(--on-dark-3);
 }
 
+@media (max-width: 1040px) {
+  .co-channels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .co-channels,
   .co-channels--2 {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .co-channel {
     min-height: 200px;
+  }
+}
+
+@media (max-width: 600px) {
+  .co-channels {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

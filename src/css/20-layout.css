@@ -412,6 +412,11 @@ main {
   background: linear-gradient(#fff, #fff) center / 55% 48% no-repeat;
 }
 
+.social-icon--vk {
+  color: #0077ff;
+  background: linear-gradient(#fff, #fff) center / 76% 54% no-repeat;
+}
+
 .icon-btn:hover {
   background: var(--text);
   border-color: var(--text);
@@ -919,14 +924,15 @@ main {
 
 .drawer__social-links {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-2);
   margin-top: var(--sp-2);
 }
 
 .drawer__social-links .icon-btn {
   width: 44px;
-  height: 44px;
+  height: auto;
+  aspect-ratio: 1;
   background: var(--card);
   border-color: var(--line);
 }
