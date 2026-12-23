@@ -192,11 +192,9 @@ export function drawer(ctx, page) {
 export function dock(ctx, page = {}) {
   const { site } = ctx;
   const tg = telegram(site);
-  const phone = site.contacts.phones[0];
   const manager = site.salesManager;
-  const socials = ['telegram', 'instagram', 'youtube', 'vk'].filter((k) => site.socials[k]?.url).map((k) => ({ k, ...site.socials[k] }));
-  // На компьютере это «остров»: расчет, WhatsApp, Telegram, MAX, чат с менеджером, телефон,
-  // соцсети (список всплывает вверх) и меню. На телефоне в панели только «Рассчитать стоимость»: круг связи .chat-launch
+  // На компьютере это «остров»: «Рассчитать стоимость», WhatsApp, Telegram, MAX и чат с менеджером.
+  // Телефон и разделы сайта есть в шапке. На телефоне в панели только «Рассчитать стоимость»: круг связи .chat-launch
   // (layout/modals.mjs) встает в ее правый край, и вместе они читаются одним блоком.
   // На главной панель не закрывает кнопки первого экрана: js/main.js показывает ее после прокрутки.
   return html`
@@ -208,15 +206,6 @@ export function dock(ctx, page = {}) {
         ${site.socials.max ? `<a class="dock__btn" href="${esc(site.socials.max.url)}" target="_blank" rel="noopener" aria-label="Написать в MAX">${icon('max', 'social-icon--max')}</a>` : ''}
         <span class="dock__sep" aria-hidden="true"></span>
         <button class="dock__chat" type="button" aria-haspopup="dialog" aria-controls="modal-chat" aria-expanded="false" data-chat-open><span class="dock__face"><span class="dock__avatar">${img({ src: manager.photo, cls: 'sales-portrait sales-portrait--headshot', alt: '', sizes: '68px', lazy: false })}</span><span class="chat-badge" aria-hidden="true" data-chat-badge hidden>1</span></span><span class="dock__label">Чат с менеджером</span></button>
-        <a class="dock__phone" href="tel:${phone.tel}" aria-label="Позвонить: ${esc(phone.label)}">${icon('phone')}<span class="dock__label">${esc(phone.label)}</span></a>
-        ${socials.length ? html`
-        <div class="dock__socials">
-          <button class="dock__outline" type="button" aria-expanded="false" aria-controls="dock-socials" data-dock-socials>Соцсети${icon('chevron', 'dock__caret')}</button>
-          <ul class="dock__socials-list" id="dock-socials" hidden>
-            ${socials.map((s) => html`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${icon(s.k, `social-icon--${s.k}`)}${esc(s.name)}</a></li>`)}
-          </ul>
-        </div>` : ''}
-        <button class="dock__btn dock__btn--menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="drawer" data-burger>${icon('menu')}</button>
       </div>
     </div>`;
 }

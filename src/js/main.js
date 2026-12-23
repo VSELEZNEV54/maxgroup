@@ -24,27 +24,8 @@
   function showDock(visible) {
     dock.classList.toggle('is-visible', visible);
     dock.inert = !visible;
-    if (!visible) setSocials(false);
   }
   if (dock && !dockOnScroll) showDock(true);
-
-  // «Соцсети» в нижнем «острове»: список всплывает вверх, закрывается кликом мимо, Escape и когда остров уходит
-  var socialsBtn = $('[data-dock-socials]');
-  var socialsList = socialsBtn && doc.getElementById(socialsBtn.getAttribute('aria-controls'));
-  function setSocials(open) {
-    if (!socialsList) return;
-    socialsBtn.setAttribute('aria-expanded', String(open));
-    socialsList.hidden = !open;
-  }
-  if (socialsList) {
-    socialsBtn.addEventListener('click', function () { setSocials(socialsList.hidden); });
-    doc.addEventListener('click', function (e) {
-      if (!socialsList.hidden && !e.target.closest('.dock__socials')) setSocials(false);
-    });
-    doc.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !socialsList.hidden) { setSocials(false); socialsBtn.focus(); }
-    });
-  }
 
   function onScroll() {
     var y = window.scrollY;
